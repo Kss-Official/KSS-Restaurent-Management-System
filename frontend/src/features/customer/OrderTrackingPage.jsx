@@ -12,7 +12,6 @@ import {
   ChefHat, 
   Bell, 
   Sparkles, 
-  Receipt, 
   ArrowRight,
   ShieldCheck,
   User,
@@ -154,11 +153,11 @@ export const OrderTrackingPage = () => {
           {/* Quick Actions */}
           <div className="flex items-center gap-2 flex-wrap">
             <Link
-              to={`/customer/invoice?orderId=${selectedOrder.id}`}
+              to="/customer/profile"
               className="bg-[#4C1824] hover:bg-[#38111A] text-white px-4 py-2.5 rounded-full text-xs font-semibold flex items-center gap-2 shadow-xs transition-all hover:scale-105 active:scale-95 cursor-pointer"
             >
-              <Receipt className="w-3.5 h-3.5 text-[#FABE24]" />
-              <span>Payment & Invoice</span>
+              <User className="w-3.5 h-3.5 text-[#FABE24]" />
+              <span>My Profile</span>
             </Link>
 
             <Link
@@ -395,12 +394,12 @@ export const OrderTrackingPage = () => {
                 </div>
               </div>
 
-              {/* Next Step Flow Button: Go to Invoice */}
+              {/* Next Step Flow Button: Go to Profile */}
               <Link
-                to={`/customer/invoice?orderId=${selectedOrder.id}`}
+                to="/customer/profile"
                 className="w-full bg-[#4C1824] hover:bg-[#38111A] text-white py-3 rounded-full text-xs font-bold flex items-center justify-center gap-2 shadow-md transition-all hover:scale-[1.02] cursor-pointer"
               >
-                <span>Proceed to Step 7: Payment & Invoice</span>
+                <span>Proceed to Step 7: My Profile</span>
                 <ArrowRight className="w-3.5 h-3.5 text-[#FABE24]" />
               </Link>
             </div>

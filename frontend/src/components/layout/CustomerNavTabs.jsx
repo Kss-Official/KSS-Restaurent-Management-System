@@ -8,7 +8,6 @@ export const CustomerNavTabs = ({ rightElement, className = '' }) => {
     { label: 'My Orders', path: '/customer/orders' },
     { label: 'Order Tracking', path: '/customer/order-tracking' },
     { label: 'Table Booking History', path: '/customer/bookings' },
-    { label: 'Payment & Invoice', path: '/customer/invoice' },
     { label: 'My Profile', path: '/customer/profile' },
   ];
 

@@ -2,7 +2,7 @@ import React, { useState, useEffect, useRef } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../../hooks/useAuth';
 import { ROLES } from '../../utils/constants';
-import { Leaf, Calendar, User, Menu, X, LogOut, ShoppingBag, Navigation, Receipt, ChevronDown } from 'lucide-react';
+import { Leaf, Calendar, User, Menu, X, LogOut, ShoppingBag, Navigation, ChevronDown } from 'lucide-react';
 
 export const Navbar = () => {
   const { currentUser, isAuthenticated, isCustomer, logout, role } = useAuth();
@@ -29,14 +29,12 @@ export const Navbar = () => {
   // 1. My Orders
   // 2. Order Tracking
   // 3. Table Booking History
-  // 4. Payment & Invoice
-  // 5. My Profile
-  // 6. Logout
+  // 4. My Profile
+  // 5. Logout
   const customerDropdownItems = [
     { label: 'My Orders', path: '/customer/orders', icon: ShoppingBag },
     { label: 'Order Tracking', path: '/customer/order-tracking', icon: Navigation },
     { label: 'Table Booking History', path: '/customer/bookings', icon: Calendar },
-    { label: 'Payment & Invoice', path: '/customer/invoice', icon: Receipt },
     { label: 'My Profile', path: '/customer/profile', icon: User },
   ];
 
@@ -355,7 +353,7 @@ export const Navbar = () => {
                       </Link>
                     )}
 
-                    {/* 1. My Orders, 2. Order Tracking, 3. Table Booking History, 4. Payment & Invoice, 5. My Profile */}
+                    {/* 1. My Orders, 2. Order Tracking, 3. Table Booking History, 4. My Profile */}
                     <div className="space-y-0.5">
                       {customerDropdownItems.map((item) => {
                         const Icon = item.icon;

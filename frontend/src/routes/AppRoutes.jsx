@@ -1,5 +1,5 @@
 import React from 'react';
-import { Routes, Route, Outlet, useLocation } from 'react-router-dom';
+import { Routes, Route, Outlet, useLocation, Navigate } from 'react-router-dom';
 import Navbar from '../components/layout/Navbar';
 import Footer from '../components/layout/Footer';
 import ProtectedRoute from './ProtectedRoute';
@@ -24,7 +24,6 @@ import ProfilePage from '../features/customer/ProfilePage';
 import CustomerBookingsPage from '../features/customer/CustomerBookingsPage';
 import CustomerOrdersPage from '../features/customer/CustomerOrdersPage';
 import OrderTrackingPage from '../features/customer/OrderTrackingPage';
-import PaymentInvoicePage from '../features/customer/PaymentInvoicePage';
 import CartPage from '../features/customer/CartPage';
 import OffersPage from '../features/customer/OffersPage';
 import WishlistPage from '../features/customer/WishlistPage';
@@ -155,19 +154,11 @@ export const AppRoutes = () => {
         />
         <Route
           path="/customer/invoice"
-          element={
-            <ProtectedRoute allowedRoles={[ROLES.CUSTOMER, ROLES.ADMIN]}>
-              <PaymentInvoicePage />
-            </ProtectedRoute>
-          }
+          element={<Navigate to="/customer/orders" replace />}
         />
         <Route
           path="/invoice"
-          element={
-            <ProtectedRoute allowedRoles={[ROLES.CUSTOMER, ROLES.ADMIN]}>
-              <PaymentInvoicePage />
-            </ProtectedRoute>
-          }
+          element={<Navigate to="/customer/orders" replace />}
         />
         <Route
           path="/customer/cart"

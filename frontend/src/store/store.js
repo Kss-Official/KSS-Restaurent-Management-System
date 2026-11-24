@@ -189,11 +189,12 @@ export const AppProvider = ({ children }) => {
   // CHECK-IN & 6-DIGIT TABLE SESSION GENERATION
   const startTableSession = ({ tableNumber, guestName, guestPhone, partySize, reservationId = null, advancePaid = 0 }) => {
     const newSessionId = generateSessionId(sessions.length);
-    const tableId = `T-${String(tableNumber).padStart(2, '0')}`;
+    const cleanTableNum = String(tableNumber).replace(/^Table\s*/i, '').trim();
+    const tableId = cleanTableNum.startsWith('T') ? cleanTableNum : `T${String(cleanTableNum).padStart(2, '0')}`;
 
     const newSession = {
       sessionId: newSessionId,
-      tableNumber,
+      tableNumber: cleanTableNum,
       tableId,
       reservationId,
       guestName,
@@ -202,7 +203,7 @@ export const AppProvider = ({ children }) => {
       checkInTime: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
       checkOutTime: null,
       status: "Active",
-      waiter: tables.find(t => t.number === tableNumber)?.waiter || "Julian Vance",
+      waiter: tables.find(t => t.number === cleanTableNum || t.id === tableId || t.id === cleanTableNum)?.waiter || "Julian Vance",
       orders: [],
       advancePayment: Number(advancePaid) || 0,
       subtotal: 0,
@@ -218,23 +219,30 @@ export const AppProvider = ({ children }) => {
     setSessions(prev => [newSession, ...prev]);
 
     // Update Table to Occupied with activeSessionId
-    setTables(prev => prev.map(t => t.number === tableNumber ? {
-      ...t,
-      status: "Occupied",
-      activeSessionId: newSessionId
-    } : t));
+    setTables(prev => prev.map(t => {
+      const match = t.number === cleanTableNum || 
+                    t.number === parseInt(cleanTableNum.replace(/^T0?/, ''), 10) ||
+                    t.id === tableId || 
+                    t.id === cleanTableNum ||
+                    t.id === `T-${cleanTableNum.padStart(2, '0')}`;
+      return match ? {
+        ...t,
+        status: "Occupied",
+        activeSessionId: newSessionId
+      } : t;
+    }));
 
     // Update Reservation status if linked
     if (reservationId) {
-      setBookings(prev => prev.map(b => b.id === reservationId ? {
+      setBookings(prev => prev.map(b => (b.id === reservationId || b.bookingRef === reservationId) ? {
         ...b,
         status: "Checked-In",
         sessionId: newSessionId,
-        tableNo: `Table ${tableNumber}`
+        tableNo: `Table ${cleanTableNum}`
       } : b));
     }
 
-    addNotification("Guest Checked-In", `${guestName} seated at Table ${tableNumber}. Session ID: ${newSessionId}`);
+    addNotification("Guest Checked-In", `${guestName} seated at Table ${cleanTableNum}. Session ID: #${newSessionId}`);
     return newSessionId;
   };
 
@@ -282,12 +290,13 @@ export const AppProvider = ({ children }) => {
   const placeOrder = ({ sessionId, tableNumber, items, placedBy = "Customer", waiter = "Julian Vance" }) => {
     const orderId = "ORD-" + Math.floor(100 + Math.random() * 900);
     const kotId = "KOT-" + Math.floor(100 + Math.random() * 900);
+    const cleanTableNum = String(tableNumber).replace(/^Table\s*/i, '').trim();
 
     const newOrder = {
       id: orderId,
       kotId,
       sessionId,
-      tableNumber,
+      tableNumber: cleanTableNum,
       waiter,
       placedBy,
       time: "Just now",
@@ -327,7 +336,7 @@ export const AppProvider = ({ children }) => {
       return s;
     }));
 
-    addNotification("New Kitchen Order", `Order #${orderId} (${kotId}) received for Table ${tableNumber} (Session #${sessionId}).`);
+    addNotification("New Kitchen Order", `Order #${orderId} (${kotId}) received for Table ${cleanTableNum} (Session #${sessionId}).`);
     return orderId;
   };
 
@@ -341,6 +350,11 @@ export const AppProvider = ({ children }) => {
     if (newStatus === 'Ready to Serve') {
       addNotification("Order Ready!", `Dishes for Order #${orderId} are ready at the pass!`);
     }
+  };
+
+  const deleteOrder = (orderId) => {
+    setOrders(prev => prev.filter(ord => ord.id !== orderId));
+    addNotification("Order Removed", `Order #${orderId} has been deleted.`);
   };
 
   // RESERVATION BOOKINGS
@@ -472,6 +486,7 @@ export const AppProvider = ({ children }) => {
     orders,
     placeOrder,
     updateOrderStatus,
+    deleteOrder,
 
     // Menu
     menuItems,

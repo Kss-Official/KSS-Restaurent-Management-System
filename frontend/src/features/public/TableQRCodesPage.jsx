@@ -385,3 +385,4 @@ export const TableQRCodesPage = () => {
 };
 
 export default TableQRCodesPage;
+

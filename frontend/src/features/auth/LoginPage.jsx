@@ -1,9 +1,7 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { Link, useNavigate, useLocation } from 'react-router-dom';
 import { useAuth } from '../../hooks/useAuth';
-import { ROLES, RESTAURANT_IMAGES } from '../../utils/constants';
-import Button from '../../components/common/Button';
-import Input from '../../components/common/Input';
+import { ROLES } from '../../utils/constants';
 import { 
   UtensilsCrossed, 
   Eye, 
@@ -15,11 +13,15 @@ import {
   ConciergeBell, 
   Users, 
   UserCheck,
+  User,
+  Phone,
   ArrowLeft,
-  Briefcase
+  ArrowRight,
+  Briefcase,
+  ChevronDown
 } from 'lucide-react';
 
-export const LoginPage = () => {
+export const LoginPage = ({ initialSignUp = false }) => {
   const { login } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
@@ -28,13 +30,38 @@ export const LoginPage = () => {
   const queryParams = new URLSearchParams(location.search);
   const redirectPath = queryParams.get('redirect');
 
-  const [email, setEmail] = useState('');
-  const [password, setPassword] = useState('');
+  // Mode state: false = Login, true = Sign Up / Create Account
+  const isRegisterRoute = location.pathname === '/register' || queryParams.get('tab') === 'signup';
+  const [isSignUp, setIsSignUp] = useState(initialSignUp || isRegisterRoute);
+
+  useEffect(() => {
+    if (initialSignUp || isRegisterRoute) {
+      setIsSignUp(true);
+    }
+  }, [initialSignUp, isRegisterRoute]);
+
+  // Login form state
+  const [email, setEmail] = useState('admin');
+  const [password, setPassword] = useState('••••••');
   const [showPassword, setShowPassword] = useState(false);
   const [rememberMe, setRememberMe] = useState(false);
+
+  // Sign Up form state (matching reference image)
+  const [signUpData, setSignUpData] = useState({
+    fullName: '',
+    email: '',
+    phone: '',
+    password: '',
+    confirmPassword: '',
+    role: ''
+  });
+  const [showSignUpPassword, setShowSignUpPassword] = useState(false);
+  const [showSignUpConfirmPassword, setShowSignUpConfirmPassword] = useState(false);
+
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
 
+  // Manual Login Handler
   const handleManualLogin = (e) => {
     e.preventDefault();
     setError('');
@@ -47,18 +74,20 @@ export const LoginPage = () => {
     setLoading(true);
     setTimeout(() => {
       let role = ROLES.CUSTOMER;
-      if (email.includes('admin')) role = ROLES.ADMIN;
-      else if (email.includes('manager')) role = ROLES.MANAGER;
-      else if (email.includes('kitchen')) role = ROLES.KITCHEN;
-      else if (email.includes('reception')) role = ROLES.RECEPTIONIST;
-      else if (email.includes('waiter')) role = ROLES.WAITER;
+      const lower = email.toLowerCase();
+      if (lower.includes('admin')) role = ROLES.ADMIN;
+      else if (lower.includes('manager')) role = ROLES.MANAGER;
+      else if (lower.includes('kitchen')) role = ROLES.KITCHEN;
+      else if (lower.includes('reception')) role = ROLES.RECEPTIONIST;
+      else if (lower.includes('waiter')) role = ROLES.WAITER;
 
       login(role, { email, name: email.split('@')[0] });
       setLoading(false);
       redirectToRole(role);
-    }, 600);
+    }, 500);
   };
 
+  // Quick Role Button Login
   const handleQuickRoleLogin = (role) => {
     setLoading(true);
     setTimeout(() => {
@@ -66,6 +95,47 @@ export const LoginPage = () => {
       setLoading(false);
       redirectToRole(role);
     }, 400);
+  };
+
+  // Sign Up Handler
+  const handleSignUpSubmit = (e) => {
+    e.preventDefault();
+    setError('');
+
+    if (!signUpData.fullName.trim()) {
+      setError('Full Name is required.');
+      return;
+    }
+    if (!signUpData.email.trim() || !/\S+@\S+\.\S+/.test(signUpData.email)) {
+      setError('A valid email address is required.');
+      return;
+    }
+    if (!signUpData.phone.trim()) {
+      setError('Mobile Number is required.');
+      return;
+    }
+    if (!signUpData.password || signUpData.password.length < 6) {
+      setError('Password must be at least 6 characters.');
+      return;
+    }
+    if (signUpData.password !== signUpData.confirmPassword) {
+      setError('Passwords do not match.');
+      return;
+    }
+
+    setLoading(true);
+    setTimeout(() => {
+      const selectedRole = signUpData.role || ROLES.CUSTOMER;
+      login(selectedRole, {
+        name: signUpData.fullName,
+        email: signUpData.email,
+        phone: signUpData.phone,
+        role: selectedRole,
+        memberSince: 'Nov 2026'
+      });
+      setLoading(false);
+      redirectToRole(selectedRole);
+    }, 500);
   };
 
   const redirectToRole = (role) => {
@@ -98,207 +168,411 @@ export const LoginPage = () => {
   };
 
   return (
-    <div className="relative min-h-screen w-full flex items-center justify-center p-4 sm:p-6 overflow-hidden bg-gradient-to-b from-[#542334] via-[#873C50] to-[#542334]">
+    <div className="relative min-h-screen w-full flex items-center justify-center p-4 sm:p-6 overflow-y-auto bg-[#FAF7F2] font-hanken">
       
-      {/* Heavily Blurred Background Image & Backdrop Filter */}
-      <div className="absolute inset-0 z-0">
+      {/* Background Image (Matching Reference Image) */}
+      <div className="fixed inset-0 z-0">
         <img
-          src={RESTAURANT_IMAGES.hero}
-          alt="Aura Dining Luxury Restaurant"
-          className="w-full h-full object-cover scale-110 filter blur-2xl opacity-25"
+          src="/login-bg-culinary.jpg"
+          alt="Aura Dining culinary ambience"
+          className="w-full h-full object-cover select-none"
         />
-        <div className="absolute inset-0 bg-[#542334]/80 backdrop-blur-3xl"></div>
-        <div className="absolute inset-0 bg-gradient-to-t from-[#542334] via-[#873C50]/85 to-[#542334]"></div>
+        <div className="absolute inset-0 bg-black/5" />
       </div>
 
-      {/* Back to Home Button (floating at top left) */}
+      {/* Top Left Decorative Curved Maroon Header with Gold Border */}
+      <div className="fixed top-0 left-0 w-64 sm:w-80 h-32 sm:h-38 z-10 pointer-events-none select-none">
+        <svg
+          viewBox="0 0 380 180"
+          className="w-full h-full drop-shadow-md"
+          fill="none"
+          preserveAspectRatio="none"
+        >
+          <path
+            d="M 0,0 L 320,0 C 270,75 180,135 0,160 Z"
+            fill="#671628"
+          />
+          <path
+            d="M 320,0 C 270,75 180,135 0,160"
+            stroke="#C8A66B"
+            strokeWidth="2.5"
+            strokeLinecap="round"
+          />
+        </svg>
+      </div>
+
+      {/* Back to Website Pill Button (nested inside the top-left curve) */}
       <Link
         to="/"
-        className="absolute top-6 left-6 z-20 inline-flex items-center gap-2 px-4 py-2 rounded-full bg-white/15 hover:bg-white/25 text-[#FFFFFF] text-xs font-semibold backdrop-blur-md border border-[#E8DDD8] transition-all shadow-lg"
+        className="fixed top-4 left-4 sm:top-5 sm:left-5 z-20 inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full border border-white/45 bg-white/10 hover:bg-white/20 text-white text-xs font-semibold backdrop-blur-xs transition-all shadow-xs cursor-pointer hover:scale-105 active:scale-95"
       >
-        <ArrowLeft className="w-4 h-4 text-[#C8A66B]" />
+        <ArrowLeft className="w-3.5 h-3.5 text-white" />
         <span>Back to Website</span>
       </Link>
 
-      {/* Centered Login Card */}
-      <div className="relative z-10 max-w-md w-full space-y-6 bg-white/95 backdrop-blur-md p-8 sm:p-10 rounded-3xl shadow-2xl border border-[#E8DDD8] my-8">
+      {/* Main Authentication Card */}
+      <div className="relative z-10 max-w-[430px] w-full bg-[#FFFDFB] rounded-[30px] shadow-[0_20px_50px_rgba(0,0,0,0.18)] border border-[#EFE5DC] px-7 py-6 sm:px-8 sm:py-7 my-auto transition-all duration-300">
         
-        {/* Header Branding */}
-        <div className="text-center space-y-2">
-          <Link to="/" className="inline-flex items-center gap-2">
-            <div className="w-12 h-12 rounded-2xl bg-[#542334] text-white flex items-center justify-center shadow-md shadow-[#542334]/30">
-              <UtensilsCrossed className="w-6 h-6 text-[#C8A66B]" />
-            </div>
-          </Link>
-          <h2 className="font-serif text-3xl font-bold tracking-tight text-[#2D2528]">
-            Sign In to Aura Dining
+        {/* Top Circular Maroon Logo with White Crossed Utensils */}
+        <div className="text-center">
+          <div className="w-14 h-14 rounded-full bg-[#671628] text-white flex items-center justify-center mx-auto shadow-md shadow-[#671628]/25 shrink-0">
+            <UtensilsCrossed className="w-6 h-6 text-white" />
+          </div>
+
+          <h2 className="font-serif text-xl sm:text-[22px] font-semibold text-[#671628] tracking-wide mt-2.5">
+            Aura Dining
           </h2>
-          <p className="text-xs sm:text-sm text-[#75696B]">
-            Access your reservation account or portal dashboard
+
+          <h1 className="font-serif text-[28px] sm:text-[32px] font-bold text-[#1F1A1B] leading-tight mt-0.5">
+            {isSignUp ? 'Create Account' : 'Login'}
+          </h1>
+
+          <p className="text-[11.5px] sm:text-xs text-[#796B6E] mt-0.5 font-sans">
+            {isSignUp 
+              ? 'Join us and enjoy a delightful dining experience' 
+              : 'Access your reservation account or portal dashboard'}
           </p>
-        </div>
 
-        {/* Redirect Notice */}
-        {redirectPath && (
-          <div className="p-3 bg-[#542334]/10 border border-[#542334]/20 rounded-xl text-center">
-            <p className="text-xs font-semibold text-[#542334]">
-              Please log in to your Customer account to reserve a table.
-            </p>
+          {/* Decorative Divider: Line with center maroon dot (Matching Reference Image) */}
+          <div className="flex items-center justify-center my-3 w-36 mx-auto">
+            <div className="h-px bg-[#EADBCC] flex-1" />
+            <div className="w-1.5 h-1.5 rounded-full bg-[#671628] mx-2 shrink-0" />
+            <div className="h-px bg-[#EADBCC] flex-1" />
           </div>
-        )}
-
-        {/* Quick Demo Role Selector */}
-        <div className="p-3.5 bg-[#F4EDE8] rounded-2xl border border-[#E8DDD8] space-y-2">
-          <p className="text-[11px] font-bold uppercase tracking-wider text-[#2D2528] text-center">
-            One-Click Portal Testing Access
-          </p>
-          <div className="grid grid-cols-2 sm:grid-cols-3 gap-1.5 text-xs">
-            <button
-              type="button"
-              onClick={() => handleQuickRoleLogin(ROLES.CUSTOMER)}
-              className="px-2.5 py-1.5 rounded-lg bg-white hover:bg-[#542334] hover:text-white text-[#2D2528] border border-[#E8DDD8] font-semibold transition-colors flex items-center justify-center gap-1 shadow-sm"
-            >
-              <UserCheck className="w-3.5 h-3.5 text-[#C8A66B]" />
-              <span>Customer</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => handleQuickRoleLogin(ROLES.ADMIN)}
-              className="px-2.5 py-1.5 rounded-lg bg-white hover:bg-[#542334] hover:text-white text-[#2D2528] border border-[#E8DDD8] font-semibold transition-colors flex items-center justify-center gap-1 shadow-sm"
-            >
-              <ShieldCheck className="w-3.5 h-3.5 text-[#C8A66B]" />
-              <span>Admin</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => handleQuickRoleLogin(ROLES.MANAGER)}
-              className="px-2.5 py-1.5 rounded-lg bg-white hover:bg-[#542334] hover:text-white text-[#2D2528] border border-[#E8DDD8] font-semibold transition-colors flex items-center justify-center gap-1 shadow-sm"
-            >
-              <Briefcase className="w-3.5 h-3.5 text-[#C8A66B]" />
-              <span>Manager</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => handleQuickRoleLogin(ROLES.KITCHEN)}
-              className="px-2.5 py-1.5 rounded-lg bg-white hover:bg-[#542334] hover:text-white text-[#2D2528] border border-[#E8DDD8] font-semibold transition-colors flex items-center justify-center gap-1 shadow-sm"
-            >
-              <ChefHat className="w-3.5 h-3.5 text-[#C8A66B]" />
-              <span>Kitchen</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => handleQuickRoleLogin(ROLES.RECEPTIONIST)}
-              className="px-2.5 py-1.5 rounded-lg bg-white hover:bg-[#542334] hover:text-white text-[#2D2528] border border-[#E8DDD8] font-semibold transition-colors flex items-center justify-center gap-1 shadow-sm"
-            >
-              <ConciergeBell className="w-3.5 h-3.5 text-[#C8A66B]" />
-              <span>Reception</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => handleQuickRoleLogin(ROLES.WAITER)}
-              className="px-2.5 py-1.5 rounded-lg bg-white hover:bg-[#542334] hover:text-white text-[#2D2528] border border-[#E8DDD8] font-semibold transition-colors flex items-center justify-center gap-1 shadow-sm"
-            >
-              <Users className="w-3.5 h-3.5 text-[#C8A66B]" />
-              <span>Waiter</span>
-            </button>
-          </div>
-        </div>
-
-        {/* Divider */}
-        <div className="relative flex py-1 items-center">
-          <div className="flex-grow border-t border-[#E8DDD8]"></div>
-          <span className="flex-shrink mx-3 text-xs text-[#75696B] uppercase tracking-wider font-semibold">Or Credentials</span>
-          <div className="flex-grow border-t border-[#E8DDD8]"></div>
         </div>
 
         {error && (
-          <div className="p-3 rounded-xl bg-[#873C50]/10 border border-[#873C50]/30 text-xs text-[#2D2528] font-semibold">
+          <div className="p-2 rounded-xl bg-[#873C50]/10 border border-[#873C50]/30 text-xs text-[#671628] font-semibold text-center mb-2">
             {error}
           </div>
         )}
 
-        {/* Credentials Form */}
-        <form onSubmit={handleManualLogin} className="space-y-4">
-          <Input
-            label="Email or Username"
-            id="login-email"
-            type="text"
-            icon={Mail}
-            placeholder="e.g. customer@auramocha.com"
-            value={email}
-            onChange={(e) => setEmail(e.target.value)}
-            required
-          />
+        {/* -------------------- VIEW 1: LOGIN CARD -------------------- */}
+        {!isSignUp ? (
+          <div className="animate-in fade-in zoom-in-95 duration-200">
+            {/* Notice Alert Banner */}
+            <div className="mb-2.5 px-3 py-1.5 bg-[#FEECEC] border border-[#FCD6D6] rounded-xl flex items-center justify-center gap-1.5 text-center">
+              <Lock className="w-3.5 h-3.5 text-[#671628] shrink-0" />
+              <span className="text-[11px] font-semibold text-[#671628]">
+                Please log in to your Customer account to reserve a table.
+              </span>
+            </div>
 
-          <div className="w-full flex flex-col gap-1.5">
-            <label className="text-xs font-semibold uppercase tracking-wider text-[#2D2528]">
-              Password
-            </label>
-            <div className="relative rounded-lg shadow-sm">
-              <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-[#75696B]">
-                <Lock className="w-4 h-4" />
-              </div>
-              <input
-                id="login-password"
-                type={showPassword ? 'text' : 'password'}
-                placeholder="••••••••••••"
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                required
-                className="w-full text-sm rounded-lg border border-[#E8DDD8] bg-white pl-10 pr-10 py-2.5 text-[#2D2528] focus:outline-none focus:ring-2 focus:ring-[#B66A79]"
-              />
+            {/* One-Click Portal Testing Access Divider */}
+            <div className="relative flex items-center justify-center my-2.5">
+              <div className="grow border-t border-[#EADBCC]" />
+              <span className="px-2.5 text-[9.5px] sm:text-[10px] font-bold uppercase tracking-wider text-[#671628] font-sans">
+                One-Click Portal Testing Access
+              </span>
+              <div className="grow border-t border-[#EADBCC]" />
+            </div>
+
+            {/* 6 Role Buttons (3 columns x 2 rows) */}
+            <div className="grid grid-cols-3 gap-1.5 text-[11px]">
               <button
                 type="button"
-                onClick={() => setShowPassword(!showPassword)}
-                className="absolute inset-y-0 right-0 pr-3.5 flex items-center text-[#75696B] hover:text-[#2D2528]"
+                onClick={() => handleQuickRoleLogin(ROLES.CUSTOMER)}
+                className="px-2 py-1.5 rounded-xl bg-white hover:bg-[#FAF0EB] text-[#2D2224] hover:text-[#671628] border border-[#EADBCC] font-semibold transition-all flex items-center justify-center gap-1.5 shadow-2xs hover:scale-105 active:scale-95 cursor-pointer group"
               >
-                {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                <UserCheck className="w-3.5 h-3.5 text-[#D97706] group-hover:scale-110 transition-transform shrink-0" />
+                <span className="truncate">Customer</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => handleQuickRoleLogin(ROLES.ADMIN)}
+                className="px-2 py-1.5 rounded-xl bg-white hover:bg-[#FAF0EB] text-[#2D2224] hover:text-[#671628] border border-[#EADBCC] font-semibold transition-all flex items-center justify-center gap-1.5 shadow-2xs hover:scale-105 active:scale-95 cursor-pointer group"
+              >
+                <ShieldCheck className="w-3.5 h-3.5 text-[#D97706] group-hover:scale-110 transition-transform shrink-0" />
+                <span className="truncate">Admin</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => handleQuickRoleLogin(ROLES.MANAGER)}
+                className="px-2 py-1.5 rounded-xl bg-white hover:bg-[#FAF0EB] text-[#2D2224] hover:text-[#671628] border border-[#EADBCC] font-semibold transition-all flex items-center justify-center gap-1.5 shadow-2xs hover:scale-105 active:scale-95 cursor-pointer group"
+              >
+                <Briefcase className="w-3.5 h-3.5 text-[#D97706] group-hover:scale-110 transition-transform shrink-0" />
+                <span className="truncate">Manager</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => handleQuickRoleLogin(ROLES.KITCHEN)}
+                className="px-2 py-1.5 rounded-xl bg-white hover:bg-[#FAF0EB] text-[#2D2224] hover:text-[#671628] border border-[#EADBCC] font-semibold transition-all flex items-center justify-center gap-1.5 shadow-2xs hover:scale-105 active:scale-95 cursor-pointer group"
+              >
+                <ChefHat className="w-3.5 h-3.5 text-[#D97706] group-hover:scale-110 transition-transform shrink-0" />
+                <span className="truncate">Kitchen</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => handleQuickRoleLogin(ROLES.RECEPTIONIST)}
+                className="px-2 py-1.5 rounded-xl bg-white hover:bg-[#FAF0EB] text-[#2D2224] hover:text-[#671628] border border-[#EADBCC] font-semibold transition-all flex items-center justify-center gap-1.5 shadow-2xs hover:scale-105 active:scale-95 cursor-pointer group"
+              >
+                <ConciergeBell className="w-3.5 h-3.5 text-[#D97706] group-hover:scale-110 transition-transform shrink-0" />
+                <span className="truncate">Reception</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => handleQuickRoleLogin(ROLES.WAITER)}
+                className="px-2 py-1.5 rounded-xl bg-white hover:bg-[#FAF0EB] text-[#2D2224] hover:text-[#671628] border border-[#EADBCC] font-semibold transition-all flex items-center justify-center gap-1.5 shadow-2xs hover:scale-105 active:scale-95 cursor-pointer group"
+              >
+                <Users className="w-3.5 h-3.5 text-[#D97706] group-hover:scale-110 transition-transform shrink-0" />
+                <span className="truncate">Waiter</span>
               </button>
             </div>
+
+            {/* Or Credentials Divider */}
+            <div className="relative flex items-center justify-center my-2.5">
+              <div className="grow border-t border-[#EADBCC]" />
+              <span className="px-2.5 text-[9.5px] sm:text-[10px] font-bold uppercase tracking-wider text-[#796B6E] font-sans">
+                Or Credentials
+              </span>
+              <div className="grow border-t border-[#EADBCC]" />
+            </div>
+
+            {/* Login Form */}
+            <form onSubmit={handleManualLogin} className="space-y-2.5">
+              <div>
+                <label className="block text-[10px] font-bold uppercase tracking-wider text-[#2D2224] mb-1">
+                  EMAIL OR USERNAME <span className="text-[#8B1D2C]">*</span>
+                </label>
+                <div className="relative">
+                  <Mail className="w-4 h-4 text-[#671628] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                  <input
+                    id="login-email"
+                    type="text"
+                    placeholder="admin"
+                    value={email}
+                    onChange={(e) => setEmail(e.target.value)}
+                    required
+                    className="w-full text-xs rounded-xl border border-[#EADBCC] bg-[#FFFDFB] pl-11 pr-3 py-2.5 text-[#2D2224] focus:outline-hidden focus:border-[#671628] focus:ring-1 focus:ring-[#671628] transition-all"
+                  />
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-[10px] font-bold uppercase tracking-wider text-[#2D2224] mb-1">
+                  PASSWORD
+                </label>
+                <div className="relative">
+                  <Lock className="w-4 h-4 text-[#671628] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                  <input
+                    id="login-password"
+                    type={showPassword ? 'text' : 'password'}
+                    placeholder="••••••"
+                    value={password}
+                    onChange={(e) => setPassword(e.target.value)}
+                    required
+                    className="w-full text-xs rounded-xl border border-[#EADBCC] bg-[#FFFDFB] pl-11 pr-11 py-2.5 text-[#2D2224] focus:outline-hidden focus:border-[#671628] focus:ring-1 focus:ring-[#671628] transition-all"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setShowPassword(!showPassword)}
+                    className="absolute right-3.5 top-1/2 -translate-y-1/2 text-[#796B6E] hover:text-[#2D2224] cursor-pointer"
+                  >
+                    {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                  </button>
+                </div>
+              </div>
+
+              {/* Remember Me & Forgot Password */}
+              <div className="flex items-center justify-between text-[11px] pt-0.5">
+                <label className="flex items-center gap-1.5 cursor-pointer text-[#2D2224] select-none">
+                  <input
+                    type="checkbox"
+                    checked={rememberMe}
+                    onChange={(e) => setRememberMe(e.target.checked)}
+                    className="w-3.5 h-3.5 rounded border-[#EADBCC] accent-[#671628] cursor-pointer"
+                  />
+                  <span>Remember Me</span>
+                </label>
+                <button
+                  type="button"
+                  onClick={() => alert("Password reset link has been dispatched to your email address.")}
+                  className="text-[11px] font-medium text-[#2D2224] hover:text-[#671628] hover:underline cursor-pointer"
+                >
+                  Forgot Password?
+                </button>
+              </div>
+
+              {/* Submit Button: Login -> */}
+              <button
+                type="submit"
+                disabled={loading}
+                className="w-full py-2.5 rounded-xl bg-[#671628] hover:bg-[#521120] text-white font-medium text-xs sm:text-[13px] shadow-md shadow-[#671628]/25 flex items-center justify-center gap-1.5 transition-all hover:scale-[1.01] active:scale-[0.99] cursor-pointer mt-2.5 disabled:opacity-70"
+              >
+                <span>{loading ? 'Logging in...' : 'Login'}</span>
+                {!loading && <ArrowRight className="w-3.5 h-3.5" />}
+              </button>
+            </form>
+
+            {/* Bottom Footer: Switch to Sign Up */}
+            <div className="relative flex items-center justify-center mt-3 pt-1">
+              <div className="grow border-t border-[#EADBCC]" />
+              <span className="px-3 text-[11px] text-[#796B6E]">
+                Don't have an account?{' '}
+                <button
+                  type="button"
+                  onClick={() => {
+                    setError('');
+                    setIsSignUp(true);
+                  }}
+                  className="font-bold text-[#671628] hover:underline cursor-pointer"
+                >
+                  Sign Up
+                </button>
+              </span>
+              <div className="grow border-t border-[#EADBCC]" />
+            </div>
           </div>
+        ) : (
+          /* -------------------- VIEW 2: SIGN UP CARD (MATCHING REFERENCE IMAGE) -------------------- */
+          <div className="animate-in fade-in zoom-in-95 duration-200">
+            <form onSubmit={handleSignUpSubmit} className="space-y-3 pt-1" autoComplete="off">
+              
+              {/* Full Name */}
+              <div className="relative">
+                <User className="w-4 h-4 text-[#671628] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                <input
+                  type="text"
+                  placeholder="Full Name *"
+                  value={signUpData.fullName}
+                  onChange={(e) => setSignUpData({ ...signUpData, fullName: e.target.value })}
+                  required
+                  autoComplete="off"
+                  className="w-full text-xs rounded-xl border border-[#EADBCC] bg-[#FFFDFB] pl-11 pr-3 py-2.5 text-[#2D2224] placeholder:text-[#524346] placeholder:font-normal focus:outline-hidden focus:border-[#671628] focus:ring-1 focus:ring-[#671628] transition-all"
+                />
+              </div>
 
-          {/* Remember Me & Forgot Password */}
-          <div className="flex items-center justify-between text-xs pt-1">
-            <label className="flex items-center gap-2 cursor-pointer text-[#2D2528]">
-              <input
-                type="checkbox"
-                checked={rememberMe}
-                onChange={(e) => setRememberMe(e.target.checked)}
-                className="w-4 h-4 rounded border-[#E8DDD8] text-[#75696B] focus:ring-[#B66A79]"
-              />
-              <span>Remember Me</span>
-            </label>
-            <a
-              href="#forgot-password"
-              onClick={(e) => { e.preventDefault(); alert("Password reset link has been dispatched to your email address."); }}
-              className="font-semibold text-[#75696B] hover:underline"
-            >
-              Forgot Password?
-            </a>
+              {/* Email Address */}
+              <div className="relative">
+                <Mail className="w-4 h-4 text-[#671628] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                <input
+                  type="email"
+                  placeholder="Email Address *"
+                  value={signUpData.email}
+                  onChange={(e) => setSignUpData({ ...signUpData, email: e.target.value })}
+                  required
+                  autoComplete="off"
+                  className="w-full text-xs rounded-xl border border-[#EADBCC] bg-[#FFFDFB] pl-11 pr-3 py-2.5 text-[#2D2224] placeholder:text-[#524346] placeholder:font-normal focus:outline-hidden focus:border-[#671628] focus:ring-1 focus:ring-[#671628] transition-all"
+                />
+              </div>
+
+              {/* Mobile Number */}
+              <div className="relative">
+                <Phone className="w-4 h-4 text-[#671628] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                <input
+                  type="tel"
+                  placeholder="Mobile Number *"
+                  value={signUpData.phone}
+                  onChange={(e) => setSignUpData({ ...signUpData, phone: e.target.value })}
+                  required
+                  autoComplete="off"
+                  className="w-full text-xs rounded-xl border border-[#EADBCC] bg-[#FFFDFB] pl-11 pr-3 py-2.5 text-[#2D2224] placeholder:text-[#524346] placeholder:font-normal focus:outline-hidden focus:border-[#671628] focus:ring-1 focus:ring-[#671628] transition-all"
+                />
+              </div>
+
+              {/* Password */}
+              <div className="relative">
+                <Lock className="w-4 h-4 text-[#671628] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                <input
+                  type={showSignUpPassword ? 'text' : 'password'}
+                  placeholder="Password *"
+                  value={signUpData.password}
+                  onChange={(e) => setSignUpData({ ...signUpData, password: e.target.value })}
+                  required
+                  autoComplete="new-password"
+                  className="w-full text-xs rounded-xl border border-[#EADBCC] bg-[#FFFDFB] pl-11 pr-11 py-2.5 text-[#2D2224] placeholder:text-[#524346] placeholder:font-normal focus:outline-hidden focus:border-[#671628] focus:ring-1 focus:ring-[#671628] transition-all"
+                />
+                <button
+                  type="button"
+                  onClick={() => setShowSignUpPassword(!showSignUpPassword)}
+                  className="absolute right-3.5 top-1/2 -translate-y-1/2 text-[#796B6E] hover:text-[#2D2224] cursor-pointer"
+                >
+                  {showSignUpPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                </button>
+              </div>
+
+              {/* Confirm Password */}
+              <div className="relative">
+                <Lock className="w-4 h-4 text-[#671628] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                <input
+                  type={showSignUpConfirmPassword ? 'text' : 'password'}
+                  placeholder="Confirm Password *"
+                  value={signUpData.confirmPassword}
+                  onChange={(e) => setSignUpData({ ...signUpData, confirmPassword: e.target.value })}
+                  required
+                  autoComplete="new-password"
+                  className="w-full text-xs rounded-xl border border-[#EADBCC] bg-[#FFFDFB] pl-11 pr-11 py-2.5 text-[#2D2224] placeholder:text-[#524346] placeholder:font-normal focus:outline-hidden focus:border-[#671628] focus:ring-1 focus:ring-[#671628] transition-all"
+                />
+                <button
+                  type="button"
+                  onClick={() => setShowSignUpConfirmPassword(!showSignUpConfirmPassword)}
+                  className="absolute right-3.5 top-1/2 -translate-y-1/2 text-[#796B6E] hover:text-[#2D2224] cursor-pointer"
+                >
+                  {showSignUpConfirmPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                </button>
+              </div>
+
+              {/* Role Selection */}
+              <div>
+                <label className="block text-[11px] font-bold text-[#2D2224] mb-1">
+                  Role <span className="text-[#8B1D2C]">*</span>
+                </label>
+                <div className="relative">
+                  <Users className="w-4 h-4 text-[#D97706] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                  <select
+                    id="signup-role"
+                    value={signUpData.role}
+                    onChange={(e) => setSignUpData({ ...signUpData, role: e.target.value })}
+                    className="w-full text-xs rounded-xl border border-[#EADBCC] bg-[#FFFDFB] pl-11 pr-10 py-2.5 text-[#2D2224] appearance-none focus:outline-hidden focus:border-[#671628] focus:ring-1 focus:ring-[#671628] transition-all cursor-pointer"
+                  >
+                    <option value="" disabled>Select Role</option>
+                    <option value={ROLES.CUSTOMER}>Customer</option>
+                    <option value={ROLES.ADMIN}>Admin</option>
+                    <option value={ROLES.MANAGER}>Manager</option>
+                    <option value={ROLES.KITCHEN}>Kitchen Staff</option>
+                    <option value={ROLES.RECEPTIONIST}>Receptionist</option>
+                    <option value={ROLES.WAITER}>Waiter Staff</option>
+                  </select>
+                  <ChevronDown className="w-4 h-4 text-[#796B6E] absolute right-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                </div>
+              </div>
+
+              {/* Submit Button: Create Account -> */}
+              <button
+                type="submit"
+                disabled={loading}
+                className="w-full py-2.5 rounded-xl bg-[#671628] hover:bg-[#521120] text-white font-medium text-xs sm:text-[13px] shadow-md shadow-[#671628]/25 flex items-center justify-center gap-1.5 transition-all hover:scale-[1.01] active:scale-[0.99] cursor-pointer mt-3 disabled:opacity-70"
+              >
+                <span>{loading ? 'Creating Account...' : 'Create Account'}</span>
+                {!loading && <ArrowRight className="w-3.5 h-3.5" />}
+              </button>
+            </form>
+
+            {/* Bottom Footer: Switch to Login */}
+            <div className="relative flex items-center justify-center mt-3 pt-1">
+              <div className="grow border-t border-[#EADBCC]" />
+              <span className="px-3 text-[11px] text-[#796B6E]">
+                Already have an account?{' '}
+                <button
+                  type="button"
+                  onClick={() => {
+                    setError('');
+                    setIsSignUp(false);
+                  }}
+                  className="font-bold text-[#671628] hover:underline cursor-pointer"
+                >
+                  Login
+                </button>
+              </span>
+              <div className="grow border-t border-[#EADBCC]" />
+            </div>
           </div>
-
-          {/* Submit */}
-          <Button
-            type="submit"
-            variant="primary"
-            size="lg"
-            loading={loading}
-            className="w-full mt-2"
-          >
-            Sign In to Account
-          </Button>
-        </form>
-
-        {/* Register CTA */}
-        <div className="text-center pt-2 border-t border-[#E8DDD8] text-xs text-[#75696B]">
-          Don't have an account yet?{' '}
-          <Link
-            to={redirectPath ? `/register?redirect=${encodeURIComponent(redirectPath)}` : "/register"}
-            className="font-bold text-[#2D2528] hover:underline"
-          >
-            Create Customer Account
-          </Link>
-        </div>
+        )}
 
       </div>
     </div>

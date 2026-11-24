@@ -1,268 +1,1230 @@
-import React, { useState } from 'react';
+import React, { useState, useMemo, useEffect } from 'react';
 import { Link } from 'react-router-dom';
 import { useAuth } from '../../hooks/useAuth';
 import CustomerNavTabs from '../../components/layout/CustomerNavTabs';
 import { useAppStore } from '../../store/store';
-import { formatCurrency } from '../../utils/helpers';
-import { 
-  UtensilsCrossed, 
-  Clock, 
-  CheckCircle2, 
-  ChefHat, 
-  Sparkles, 
-  ShoppingBag, 
-  ArrowRight,
-  Receipt,
-  Navigation,
+import {
   Calendar,
-  Eye,
-  Check
+  Clock,
+  Utensils,
+  UtensilsCrossed,
+  CreditCard,
+  X,
+  Info,
+  ChevronLeft,
+  ChevronRight,
+  ChevronDown,
+  AlertTriangle,
+  ChefHat,
+  CheckCircle2,
+  Trash2,
+  Users,
+  MapPin,
+  CalendarCheck,
+  ExternalLink
 } from 'lucide-react';
+
+// Exact baseline orders and bookings matching Reference Image
+const REFERENCE_ORDERS = [
+  {
+    id: "REF-1",
+    dateTime: "Nov 22, 2026 • 09:30 AM",
+    type: "dining",
+    details: "Grilled Herb Chicken (Round 1)",
+    qty: 1,
+    amount: 46.00,
+    period: "today"
+  },
+  {
+    id: "REF-2",
+    dateTime: "Nov 22, 2026 • 10:15 AM",
+    type: "booking",
+    details: "Table T01 • 2 People",
+    qty: "-",
+    amount: 0.00,
+    period: "today"
+  },
+  {
+    id: "REF-3",
+    dateTime: "Nov 22, 2026 • 12:30 PM",
+    type: "dining",
+    details: "Dry-Aged Mocha Ribeye (Round 2)",
+    qty: 2,
+    amount: 96.00,
+    period: "today"
+  },
+  {
+    id: "REF-4",
+    dateTime: "Nov 21, 2026 • 07:45 PM",
+    type: "dining",
+    details: "Classic Caesar Salad",
+    qty: 1,
+    amount: 18.00,
+    period: "today"
+  },
+  {
+    id: "REF-5",
+    dateTime: "Nov 20, 2026 • 08:20 PM",
+    type: "dining",
+    details: "Grilled Herb Chicken (Round 3)",
+    qty: 1,
+    amount: 46.00,
+    period: "today"
+  },
+  {
+    id: "REF-6",
+    dateTime: "Nov 19, 2026 • 01:15 PM",
+    type: "booking",
+    details: "Table T02 • 4 People",
+    qty: "-",
+    amount: 0.00,
+    period: "previous"
+  },
+  {
+    id: "REF-7",
+    dateTime: "Nov 18, 2026 • 08:10 PM",
+    type: "dining",
+    details: "Margherita Pizza",
+    qty: 1,
+    amount: 36.00,
+    period: "previous"
+  },
+  {
+    id: "REF-8",
+    dateTime: "Nov 15, 2026 • 07:30 PM",
+    type: "dining",
+    details: "Pasta Alfredo",
+    qty: 1,
+    amount: 42.00,
+    period: "previous"
+  },
+  {
+    id: "REF-9",
+    dateTime: "Nov 14, 2026 • 09:00 AM",
+    type: "booking",
+    details: "Table T03 • 2 People",
+    qty: "-",
+    amount: 0.00,
+    period: "previous"
+  },
+  {
+    id: "REF-10",
+    dateTime: "Nov 12, 2026 • 08:45 PM",
+    type: "dining",
+    details: "Chocolate Lava Cake",
+    qty: 1,
+    amount: 52.00,
+    period: "previous"
+  },
+  {
+    id: "REF-11",
+    dateTime: "Nov 10, 2026 • 08:00 PM",
+    type: "cancelled",
+    details: "Table T06 • 6 People (Cancelled)",
+    qty: "-",
+    amount: 0.00,
+    period: "previous"
+  }
+];
+
+// Swipeable table row component (Swipe LHS <-> RHS triggers delete; delete icon removed per Req 1)
+const SwipeableOrderRow = ({ item, onInitiateDelete, renderOrderTypeBadge }) => {
+  const [startX, setStartX] = useState(0);
+  const [offsetX, setOffsetX] = useState(0);
+  const [isDragging, setIsDragging] = useState(false);
+
+  // Touch event handlers for mobile
+  const handleTouchStart = (e) => {
+    setStartX(e.touches[0].clientX);
+    setIsDragging(true);
+  };
+
+  const handleTouchMove = (e) => {
+    if (!isDragging) return;
+    const diff = e.touches[0].clientX - startX;
+    if (Math.abs(diff) < 130) {
+      setOffsetX(diff);
+    }
+  };
+
+  const handleTouchEnd = () => {
+    if (!isDragging) return;
+    setIsDragging(false);
+    if (Math.abs(offsetX) > 60) {
+      onInitiateDelete(item);
+    }
+    setOffsetX(0);
+  };
+
+  // Mouse drag handlers for desktop / trackpad
+  const handleMouseDown = (e) => {
+    if (e.button !== 0) return; // Only main left click
+    setStartX(e.clientX);
+    setIsDragging(true);
+  };
+
+  const handleMouseMove = (e) => {
+    if (!isDragging) return;
+    const diff = e.clientX - startX;
+    if (Math.abs(diff) < 130) {
+      setOffsetX(diff);
+    }
+  };
+
+  const handleMouseUp = () => {
+    if (!isDragging) return;
+    setIsDragging(false);
+    if (Math.abs(offsetX) > 60) {
+      onInitiateDelete(item);
+    }
+    setOffsetX(0);
+  };
+
+  const handleMouseLeave = () => {
+    if (isDragging) {
+      setIsDragging(false);
+      setOffsetX(0);
+    }
+  };
+
+  return (
+    <tr
+      onTouchStart={handleTouchStart}
+      onTouchMove={handleTouchMove}
+      onTouchEnd={handleTouchEnd}
+      onMouseDown={handleMouseDown}
+      onMouseMove={handleMouseMove}
+      onMouseUp={handleMouseUp}
+      onMouseLeave={handleMouseLeave}
+      className={`group relative transition-all duration-150 select-none ${
+        item.isPending
+          ? 'bg-[#FFFBEB]/70 hover:bg-[#FEF3C7]/80'
+          : 'hover:bg-[#FAF5F2]'
+      } ${Math.abs(offsetX) > 40 ? 'bg-[#FEECEB] border-l-4 border-r-4 border-[#DC2626]' : ''}`}
+      style={{
+        transform: offsetX !== 0 ? `translateX(${offsetX}px)` : 'none',
+        transition: isDragging ? 'none' : 'transform 0.22s ease, background-color 0.2s ease',
+      }}
+    >
+      {/* Date & Time */}
+      <td className="py-4 px-4 text-[#2D2224] whitespace-nowrap font-medium">
+        <div className="flex items-center gap-2">
+          <Calendar className="w-4 h-4 text-[#D84E5F] shrink-0" />
+          <span>{item.dateTime}</span>
+          {item.isPending && (
+            <span className="text-[10px] bg-[#FABE24] text-[#4A0D1B] font-extrabold px-1.5 py-0.5 rounded-md uppercase tracking-wider animate-pulse">
+              New
+            </span>
+          )}
+        </div>
+      </td>
+
+      {/* Order Type */}
+      <td className="py-4 px-4 whitespace-nowrap">
+        {renderOrderTypeBadge(item.type)}
+      </td>
+
+      {/* Order Details */}
+      <td className="py-4 px-4 text-[#2D2224] font-medium">
+        {item.details}
+      </td>
+
+      {/* Qty */}
+      <td className="py-4 px-4 text-center text-[#2D2224] font-medium">
+        {item.qty}
+      </td>
+
+      {/* Amount (Delete icon removed per Req 1) */}
+      <td className="py-4 px-4 text-right pr-6 font-bold text-[#2D2224]">
+        ₹{Number(item.amount || 0).toFixed(2)}
+      </td>
+    </tr>
+  );
+};
+
+// Comprehensive menu lookup to guarantee 100% synchronization between MenuPage and CustomerOrdersPage
+const MENU_PRICE_LOOKUP = {
+  'truffle risotto': { name: 'Truffle Risotto', price: 420.00 },
+  'slow-cooked osso buco': { name: 'Slow-Cooked Osso Buco', price: 560.00 },
+  'fettuccine alfredo': { name: 'Fettuccine Alfredo', price: 380.00 },
+  'spaghetti carbonara': { name: 'Spaghetti Carbonara', price: 360.00 },
+  'lasagna bolognese': { name: 'Lasagna Bolognese', price: 400.00 },
+  'chicken milanese': { name: 'Chicken Milanese', price: 380.00 },
+  'seafood risotto': { name: 'Seafood Risotto', price: 480.00 },
+  'grilled salmon': { name: 'Grilled Salmon', price: 520.00 },
+  'eggplant parmigiana': { name: 'Eggplant Parmigiana', price: 340.00 },
+  'margherita pizza': { name: 'Margherita Pizza', price: 320.00 },
+  'truffle pizza': { name: 'Truffle Pizza', price: 480.00 },
+  'prosciutto pizza': { name: 'Prosciutto Pizza', price: 420.00 },
+  'quattro formaggi': { name: 'Quattro Formaggi', price: 390.00 },
+  'diavola pizza': { name: 'Diavola Pizza', price: 410.00 },
+  'vegetariana pizza': { name: 'Vegetariana Pizza', price: 350.00 },
+  'caprese salad': { name: 'Caprese Salad', price: 240.00 },
+  'mediterranean salad': { name: 'Mediterranean Salad', price: 260.00 },
+  'vegetable risotto': { name: 'Vegetable Risotto', price: 380.00 },
+  'garden fresh pasta': { name: 'Garden Fresh Pasta', price: 320.00 },
+  'stuffed mushrooms': { name: 'Stuffed Mushrooms', price: 280.00 },
+  'grilled vegetables platter': { name: 'Grilled Vegetables Platter', price: 310.00 },
+  'classic tiramisu': { name: 'Classic Tiramisu', price: 260.00 },
+  'panna cotta al limone': { name: 'Panna Cotta al Limone', price: 240.00 },
+  'torta al cioccolato': { name: 'Torta al Cioccolato', price: 290.00 },
+  'cannoli siciliani': { name: 'Cannoli Siciliani', price: 250.00 },
+  'affogato al caffè': { name: 'Affogato al Caffè', price: 220.00 },
+  'chianti classico riserva': { name: 'Chianti Classico Riserva', price: 650.00 },
+  'barolo docg': { name: 'Barolo DOCG', price: 850.00 },
+  'pinot grigio delle venezie': { name: 'Pinot Grigio delle Venezie', price: 520.00 },
+  'prosecco superiore': { name: 'Prosecco Superiore', price: 480.00 },
+  'aperol spritz': { name: 'Aperol Spritz', price: 380.00 },
+  'negroni classico': { name: 'Negroni Classico', price: 420.00 },
+  'limoncello digestivo': { name: 'Limoncello Digestivo', price: 260.00 },
+  'espresso romano': { name: 'Espresso Romano', price: 140.00 }
+};
 
 export const CustomerOrdersPage = () => {
   const { currentUser } = useAuth();
-  const { orders, sessions } = useAppStore();
-  const [filter, setFilter] = useState('all'); // 'all' | 'active' | 'completed'
+  const { orders, sessions, bookings, placeOrder, deleteOrder } = useAppStore();
 
-  // Find active session for user or demo
-  const userSession = sessions.find(s => s.guestName === currentUser?.name && s.status === 'Active') || sessions[0];
+  // Header filter toggle: 'today' | 'previous'
+  const [periodFilter, setPeriodFilter] = useState('today');
 
-  // All orders for customer or session
-  const customerOrders = orders.filter(o => 
-    o.placedBy?.toLowerCase().includes('customer') || 
-    (userSession && o.sessionId === userSession.sessionId) ||
-    o.tableNumber === userSession?.tableNumber ||
-    o.placedBy?.toLowerCase().includes('waiter')
-  );
+  // Category tab filter: 'all' | 'dining' | 'booking' | 'cancelled'
+  const [activeTab, setActiveTab] = useState('all');
 
-  const filteredOrders = customerOrders.filter(order => {
-    if (filter === 'active') {
-      return order.status !== 'Served' && order.status !== 'Rejected';
+  // Requirement 3: Compact professional English warning card
+  const [dishToDelete, setDishToDelete] = useState(null);
+  const [deletedItemIds, setDeletedItemIds] = useState(new Set());
+  const [deleteSuccessToast, setDeleteSuccessToast] = useState('');
+
+  // Collapsed state map for individual request cards
+  const [collapsedCardIds, setCollapsedCardIds] = useState(new Set());
+
+  const toggleCard = (cardId) => {
+    setCollapsedCardIds(prev => {
+      const next = new Set(prev);
+      if (next.has(cardId)) {
+        next.delete(cardId);
+      } else {
+        next.add(cardId);
+      }
+      return next;
+    });
+  };
+
+  // Pending dishes and direct orders
+  const [pendingDishes, setPendingDishes] = useState(() => {
+    try {
+      const stored = localStorage.getItem('lunar_pending_dishes');
+      return stored ? JSON.parse(stored) : [];
+    } catch (e) {
+      return [];
     }
-    if (filter === 'completed') {
-      return order.status === 'Served';
-    }
-    return true;
   });
+  const [kitchenOrderSuccess, setKitchenOrderSuccess] = useState(false);
+
+  // Synchronize pendingDishes with localStorage on mount & when storage updates
+  useEffect(() => {
+    const syncPending = () => {
+      try {
+        const stored = localStorage.getItem('lunar_pending_dishes');
+        if (stored) {
+          setPendingDishes(JSON.parse(stored));
+        }
+      } catch (e) {}
+    };
+
+    syncPending();
+    window.addEventListener('storage', syncPending);
+    return () => window.removeEventListener('storage', syncPending);
+  }, []);
+
+  const activeTable = sessionStorage.getItem('lunar_active_table');
+
+  // Active session
+  const userSession = sessions.find(s =>
+    s.status === 'Active' && (
+      (currentUser?.name && s.guestName?.toLowerCase() === currentUser.name.toLowerCase()) ||
+      (activeTable && (s.tableNumber === activeTable || s.tableId === activeTable || String(s.tableNumber) === activeTable.replace(/^T0?/, '')))
+    )
+  ) || sessions.find(s => s.status === 'Active') || sessions[0];
+
+  // Filter store orders for current customer
+  const customerOrders = useMemo(() => {
+    return orders.filter(o => {
+      if (o.placedBy && currentUser?.name && o.placedBy.toLowerCase().includes(currentUser.name.toLowerCase())) {
+        return true;
+      }
+      if (userSession && o.sessionId === userSession.sessionId) {
+        return true;
+      }
+      if (activeTable && (o.tableNumber === activeTable || String(o.tableNumber) === activeTable.replace(/^T0?/, ''))) {
+        return true;
+      }
+      return o.placedBy?.toLowerCase().includes('customer') || o.placedBy?.toLowerCase().includes('waiter');
+    });
+  }, [orders, currentUser, userSession, activeTable]);
+
+  // Group all orders and bookings by Request/Session (Separate Card per Request)
+  const requestGroups = useMemo(() => {
+    // 1. Identify active table and active booking
+    const cleanActiveTable = String(activeTable || 'T08').replace(/^Table\s*/i, '').trim();
+
+    // Find active booking in store or fallback to confirmed booking matching Image 2
+    const currentActiveBooking = bookings?.find(b =>
+      b.status !== 'Cancelled' && (
+        (b.tableNo && b.tableNo.replace(/^Table\s*/i, '').trim() === cleanActiveTable) ||
+        (b.id === 'BK-22481')
+      )
+    ) || bookings?.find(b => b.status === 'Confirmed' && b.tableNo) || {
+      id: "BK-22481",
+      tableNo: cleanActiveTable,
+      date: "Nov 24, 2026",
+      time: "07:30 PM",
+      guests: "4 People",
+      diningArea: "East Archway Salon",
+      status: "Confirmed"
+    };
+
+    const currentBookingTable = String(currentActiveBooking.tableNo || cleanActiveTable).replace(/^Table\s*/i, '').trim();
+
+    // 2. Active Request items (for Today) - Grouped and deduplicated by dish name
+    const activeDishesMap = new Map();
+
+    // Map dishes selected in MenuPage for this active session
+    pendingDishes.forEach((p, idx) => {
+      const pTable = p.tableNo ? String(p.tableNo).replace(/^Table\s*/i, '').trim() : cleanActiveTable;
+      if (!p.tableNo || pTable === cleanActiveTable || pTable === currentBookingTable) {
+        const dishKey = (p.name || '').toLowerCase().trim();
+        if (!dishKey) return;
+        const qty = Number(p.qty) || 1;
+        const price = Number(p.price) || 0;
+
+        if (activeDishesMap.has(dishKey)) {
+          const existing = activeDishesMap.get(dishKey);
+          existing.qty = Math.max(existing.qty, qty);
+          existing.amount = Number((existing.price * existing.qty).toFixed(2));
+        } else {
+          activeDishesMap.set(dishKey, {
+            id: p.id || `pending-${idx}`,
+            dateTime: p.time || 'Nov 22, 2026 • Just now',
+            type: 'dining',
+            details: p.name,
+            qty: qty,
+            price: price,
+            amount: Number((price * qty).toFixed(2)),
+            period: 'today',
+            isNew: true,
+            originalPending: p
+          });
+        }
+      }
+    });
+
+    // Also link any store live orders placed for this table without duplicating rows
+    customerOrders.forEach(order => {
+      const orderTable = String(order.tableNumber || '').replace(/^Table\s*/i, '').trim();
+      if (orderTable === currentBookingTable || orderTable === cleanActiveTable) {
+        const isCancelled = order.status === 'Cancelled' || order.status === 'Rejected';
+        const orderDateStr = order.time?.includes('2026') ? order.time : `Nov 22, 2026 • ${order.time || 'Just now'}`;
+        (order.items || []).forEach((item, idx) => {
+          const dishKey = (item.name || '').toLowerCase().trim();
+          if (!dishKey) return;
+          const qty = Number(item.qty) || 1;
+          const price = Number(item.price) || 0;
+
+          if (activeDishesMap.has(dishKey)) {
+            const existing = activeDishesMap.get(dishKey);
+            if (!existing.rawOrderId) {
+              existing.rawOrderId = order.id;
+              existing.originalOrder = order;
+            }
+          } else {
+            activeDishesMap.set(dishKey, {
+              id: `${order.id}-${idx}`,
+              rawOrderId: order.id,
+              dateTime: orderDateStr,
+              type: isCancelled ? 'cancelled' : 'dining',
+              details: item.name,
+              qty: qty,
+              price: price,
+              amount: Number((price * qty).toFixed(2)),
+              period: 'today',
+              originalOrder: order,
+              isNew: true
+            });
+          }
+        });
+      }
+    });
+
+    // 3. Ensure every dish selected in MenuPage (from lunar_ordered_dishes_${cleanActiveTable}) is included!
+    try {
+      const activeTableKey = `lunar_ordered_dishes_${cleanActiveTable}`;
+      const selectedStored = localStorage.getItem(activeTableKey);
+      if (selectedStored) {
+        const selectedNames = JSON.parse(selectedStored);
+        if (Array.isArray(selectedNames)) {
+          selectedNames.forEach(rawName => {
+            const dishKey = String(rawName).toLowerCase().trim();
+            if (dishKey && !activeDishesMap.has(dishKey)) {
+              const menuDish = MENU_PRICE_LOOKUP[dishKey] || {
+                name: dishKey.split(' ').map(w => w.charAt(0).toUpperCase() + w.slice(1)).join(' '),
+                price: 380.00
+              };
+              activeDishesMap.set(dishKey, {
+                id: `ordered-${dishKey}`,
+                dateTime: 'Nov 22, 2026 • Just now',
+                type: 'dining',
+                details: menuDish.name,
+                qty: 1,
+                price: menuDish.price,
+                amount: menuDish.price,
+                period: 'today',
+                isNew: true
+              });
+            }
+          });
+        }
+      }
+    } catch (e) {
+      console.warn('Error reading ordered dishes:', e);
+    }
+
+    const activeItems = Array.from(activeDishesMap.values());
+
+    const activeGroup = {
+      id: `active-${currentActiveBooking.id}`,
+      tableNumber: currentBookingTable,
+      bookingId: currentActiveBooking.id,
+      title: "Orders & Dining Ledger",
+      area: currentActiveBooking.diningArea || "East Archway Salon",
+      guests: currentActiveBooking.guests || "4 People",
+      date: currentActiveBooking.date || "Nov 24, 2026",
+      time: currentActiveBooking.time || "07:30 PM",
+      status: "Active Request",
+      period: "today",
+      items: activeItems.filter(i => !deletedItemIds.has(i.id)),
+      bookingDetails: currentActiveBooking
+    };
+
+    // 3. Previous Request Groups (Past bookings & orders)
+    // Group 1: Table T02 Session (Nov 18 - Nov 21)
+    const prevT02Items = [
+      {
+        id: "REF-4",
+        dateTime: "Nov 21, 2026 • 07:45 PM",
+        type: "dining",
+        details: "Classic Caesar Salad",
+        qty: 1,
+        amount: 18.00,
+        period: "previous"
+      },
+      {
+        id: "REF-5",
+        dateTime: "Nov 20, 2026 • 08:20 PM",
+        type: "dining",
+        details: "Grilled Herb Chicken (Round 3)",
+        qty: 1,
+        amount: 46.00,
+        period: "previous"
+      },
+      {
+        id: "REF-7",
+        dateTime: "Nov 18, 2026 • 08:10 PM",
+        type: "dining",
+        details: "Margherita Pizza",
+        qty: 1,
+        amount: 36.00,
+        period: "previous"
+      }
+    ].filter(i => !deletedItemIds.has(i.id));
+
+    const prevT02Group = {
+      id: "prev-T02-BK09876",
+      tableNumber: "T02",
+      bookingId: "BK-09876",
+      title: "Orders & Dining Ledger",
+      area: "Garden Courtyard",
+      guests: "4 People",
+      date: "Nov 21, 2026",
+      time: "07:45 PM",
+      status: "Completed",
+      period: "previous",
+      items: prevT02Items
+    };
+
+    // Group 2: Table T01 Session (Nov 22 Morning visit)
+    const prevT01Items = [
+      {
+        id: "REF-1",
+        dateTime: "Nov 22, 2026 • 09:30 AM",
+        type: "dining",
+        details: "Grilled Herb Chicken (Round 1)",
+        qty: 1,
+        amount: 46.00,
+        period: "previous"
+      },
+      {
+        id: "REF-3",
+        dateTime: "Nov 22, 2026 • 12:30 PM",
+        type: "dining",
+        details: "Dry-Aged Mocha Ribeye (Round 2)",
+        qty: 2,
+        amount: 96.00,
+        period: "previous"
+      }
+    ].filter(i => !deletedItemIds.has(i.id));
+
+    const prevT01Group = {
+      id: "prev-T01-BK95586",
+      tableNumber: "T01",
+      bookingId: "BK-95586",
+      title: "Orders & Dining Ledger",
+      area: "Main Dining",
+      guests: "2 People",
+      date: "Nov 22, 2026",
+      time: "09:30 AM",
+      status: "Completed",
+      period: "previous",
+      items: prevT01Items
+    };
+
+    // Group 3: Table T03 Session (Nov 12 - Nov 15)
+    const prevT03Items = [
+      {
+        id: "REF-8",
+        dateTime: "Nov 15, 2026 • 07:30 PM",
+        type: "dining",
+        details: "Pasta Alfredo",
+        qty: 1,
+        amount: 42.00,
+        period: "previous"
+      },
+      {
+        id: "REF-10",
+        dateTime: "Nov 12, 2026 • 08:45 PM",
+        type: "dining",
+        details: "Chocolate Lava Cake",
+        qty: 1,
+        amount: 52.00,
+        period: "previous"
+      }
+    ].filter(i => !deletedItemIds.has(i.id));
+
+    const prevT03Group = {
+      id: "prev-T03-BK17027",
+      tableNumber: "T03",
+      bookingId: "BK-17027",
+      title: "Orders & Dining Ledger",
+      area: "Main Dining",
+      guests: "2 People",
+      date: "Nov 15, 2026",
+      time: "07:30 PM",
+      status: "Completed",
+      period: "previous",
+      items: prevT03Items
+    };
+
+    // Group 4: Table T06 Cancelled Reservation (Nov 10)
+    const prevT06Items = [
+      {
+        id: "REF-11",
+        dateTime: "Nov 10, 2026 • 08:00 PM",
+        type: "cancelled",
+        details: "Table T06 • 6 People (Outdoor Terrace - Cancelled)",
+        qty: "-",
+        amount: 0.00,
+        period: "previous"
+      }
+    ].filter(i => !deletedItemIds.has(i.id));
+
+    const prevT06Group = {
+      id: "prev-T06-BK10234",
+      tableNumber: "T06",
+      bookingId: "BK-10234",
+      title: "Table Reservation Request",
+      area: "Outdoor Terrace",
+      guests: "6 People",
+      date: "Nov 10, 2026",
+      time: "08:00 PM",
+      status: "Cancelled",
+      period: "previous",
+      items: prevT06Items
+    };
+
+    // Include any dynamic user bookings created in BookTablePage
+    const dynamicPreviousGroups = (bookings || [])
+      .filter(b => b.id !== currentActiveBooking.id && !['BK-09876', 'BK-95586', 'BK-17027', 'BK-10234', 'BK-22481'].includes(b.id))
+      .map(b => {
+        const bTable = String(b.tableNo || b.table || 'T05').replace(/^Table\s*/i, '').trim();
+        const matchingOrders = (orders || []).filter(o =>
+          (o.tableNumber && String(o.tableNumber).replace(/^Table\s*/i, '').trim() === bTable) ||
+          (o.sessionId && o.sessionId === b.sessionId)
+        );
+
+        const bItems = [];
+        matchingOrders.forEach(o => {
+          (o.items || []).forEach((it, idx) => {
+            bItems.push({
+              id: `${o.id}-${idx}`,
+              dateTime: o.time || `${b.date} • ${b.time}`,
+              type: o.status === 'Cancelled' ? 'cancelled' : 'dining',
+              details: it.name,
+              qty: it.qty || 1,
+              amount: Number(((it.price || 0) * (it.qty || 1)).toFixed(2)),
+              period: 'previous'
+            });
+          });
+        });
+
+        return {
+          id: `prev-${b.id}`,
+          tableNumber: bTable,
+          bookingId: b.id,
+          title: "Orders & Dining Ledger",
+          area: b.diningArea || b.diningPreference || "Main Dining",
+          guests: b.guests || "2 People",
+          date: b.date || "Recent Visit",
+          time: b.time || "07:30 PM",
+          status: b.status === 'Cancelled' ? 'Cancelled' : 'Completed',
+          period: "previous",
+          items: bItems.filter(i => !deletedItemIds.has(i.id)),
+          bookingDetails: b
+        };
+      });
+
+    return {
+      today: [activeGroup],
+      previous: [prevT02Group, prevT01Group, prevT03Group, ...dynamicPreviousGroups, prevT06Group]
+    };
+  }, [activeTable, bookings, currentUser, pendingDishes, customerOrders, orders, deletedItemIds]);
+
+  // Current period groups: either 'today' or 'previous'
+  const currentPeriodGroups = useMemo(() => {
+    return periodFilter === 'today' ? requestGroups.today : requestGroups.previous;
+  }, [requestGroups, periodFilter]);
+
+  // All items across current period groups for tab counts
+  const currentPeriodItems = useMemo(() => {
+    return currentPeriodGroups.flatMap(g => g.items);
+  }, [currentPeriodGroups]);
+
+  // Accurate Tab counts based on current period view
+  const tabCounts = useMemo(() => {
+    const diningCount = currentPeriodItems.filter(i => i.type === 'dining').length;
+    const cancelledCount = currentPeriodGroups.filter(g => g.status === 'Cancelled' || g.items.some(i => i.type === 'cancelled')).length;
+    const bookingCount = currentPeriodGroups.filter(g => !!g.bookingId).length;
+    return {
+      all: diningCount,
+      dining: diningCount,
+      booking: bookingCount,
+      cancelled: cancelledCount
+    };
+  }, [currentPeriodItems, currentPeriodGroups]);
+
+  // Helper to filter items within a group based on activeTab
+  const filterGroupItems = (items) => {
+    return items.filter(item => {
+      if (activeTab === 'dining') return item.type === 'dining';
+      if (activeTab === 'cancelled') return item.type === 'cancelled';
+      if (activeTab === 'all') return item.type === 'dining';
+      return true;
+    });
+  };
+
+  // Groups that have items matching activeTab OR if activeTab === 'booking', groups that have a booking
+  const visibleGroups = useMemo(() => {
+    return currentPeriodGroups.filter(g => {
+      if (activeTab === 'booking') return !!g.bookingId;
+      if (activeTab === 'cancelled') {
+        return g.status === 'Cancelled' || g.items.some(i => i.type === 'cancelled');
+      }
+      return filterGroupItems(g.items).length > 0;
+    });
+  }, [currentPeriodGroups, activeTab]);
+
+  // Delete confirmation action (English only)
+  const handleDeleteConfirm = () => {
+    if (!dishToDelete) return;
+
+    // 1. If it's a pending dish
+    if (dishToDelete.isPending || dishToDelete.originalPending) {
+      const updated = pendingDishes.filter(p => p.id !== dishToDelete.id && p.id !== dishToDelete.originalPending?.id);
+      setPendingDishes(updated);
+      localStorage.setItem('lunar_pending_dishes', JSON.stringify(updated));
+    }
+
+    // 2. If it has a store order ID
+    if (dishToDelete.rawOrderId && deleteOrder) {
+      deleteOrder(dishToDelete.rawOrderId);
+    }
+
+    // Also remove from table ordered dishes so green tick clears on MenuPage
+    try {
+      const cleanTable = String(activeTable || 'T08').replace(/^Table\s*/i, '').trim();
+      const activeTableKey = `lunar_ordered_dishes_${cleanTable}`;
+      const stored = localStorage.getItem(activeTableKey);
+      if (stored) {
+        const selectedNames = JSON.parse(stored);
+        const filtered = selectedNames.filter(n => n.toLowerCase() !== (dishToDelete.details || '').toLowerCase());
+        localStorage.setItem(activeTableKey, JSON.stringify(filtered));
+      }
+    } catch (e) {}
+
+    // 3. Add to deleted IDs set to instantly hide from UI
+    setDeletedItemIds(prev => new Set([...prev, dishToDelete.id]));
+
+    const deletedName = dishToDelete.details || 'Dish';
+    setDishToDelete(null);
+    setDeleteSuccessToast(`"${deletedName}" removed from your order.`);
+    setTimeout(() => setDeleteSuccessToast(''), 3500);
+  };
+
+  // Render Badge helper
+  const renderOrderTypeBadge = (type) => {
+    if (type === 'pending') {
+      return (
+        <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-[#FEF3C7] text-[#92400E] border border-[#FDE68A] animate-pulse">
+          <ChefHat className="w-3.5 h-3.5 text-[#D97706]" />
+          <span>Pending Confirm</span>
+        </span>
+      );
+    }
+    if (type === 'dining') {
+      return (
+        <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-[#FEECEC] text-[#D84E5F] border border-[#FCD6D6]/60">
+          <Utensils className="w-3.5 h-3.5 text-[#D84E5F]" />
+          <span>Dining Order</span>
+        </span>
+      );
+    }
+    if (type === 'booking') {
+      return (
+        <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-[#F3EFFD] text-[#7E57C2] border border-[#E3D9F8]/60">
+          <svg className="w-3.5 h-3.5 text-[#7E57C2]" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+            <path d="M3 8h18" /><path d="M5 8v10" /><path d="M19 8v10" />
+          </svg>
+          <span>Table Booking</span>
+        </span>
+      );
+    }
+    if (type === 'cancelled') {
+      return (
+        <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-[#FEECEB] text-[#DC2626] border border-[#FBC5C2]/60">
+          <X className="w-3.5 h-3.5 text-[#DC2626]" />
+          <span>Cancelled</span>
+        </span>
+      );
+    }
+    return null;
+  };
 
   return (
-    <div className="bg-[#FAF7F2] min-h-screen pb-16 font-hanken">
-      <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 pt-8 space-y-8">
-        
-        {/* Navigation tabs */}
-        <CustomerNavTabs />
+    <div className="bg-[#FAF7F2] min-h-screen pb-20 font-hanken">
+      <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 pt-8 space-y-7">
 
-        {/* Header */}
-        <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4 bg-white p-6 sm:p-8 rounded-3xl border border-[#EADBCC] shadow-xs">
-          <div>
-            <div className="flex items-center gap-2 mb-1.5">
-              <span className="text-xs font-bold uppercase tracking-wider text-[#754D45]">
-                Customer Orders & History
-              </span>
-              <span className="w-2.5 h-2.5 rounded-full bg-emerald-500 animate-pulse" />
-            </div>
-            <h1 className="font-serif text-2xl sm:text-3xl font-bold text-[#2B181C]">
-              My Orders & Table Dining
-            </h1>
-            <p className="text-xs sm:text-sm text-[#754D45] mt-1">
-              {userSession ? (
-                <>Seated at <strong className="text-[#4C1824]">Table {userSession.tableNumber}</strong> • Active Session <strong className="font-mono text-[#2B181C]">#{userSession.sessionId}</strong></>
-              ) : (
-                'Review your table orders, track live kitchen preparation, and view tax invoices.'
-              )}
-            </p>
-          </div>
-
-          <div className="flex items-center gap-2 flex-wrap">
+        {/* Navigation tabs for Customer Portal */}
+        <CustomerNavTabs
+          rightElement={
             <Link
-              to="/menu"
-              className="bg-[#4C1824] hover:bg-[#38111A] text-white px-5 py-2.5 rounded-full text-xs font-semibold flex items-center gap-2 shadow-xs transition-all hover:scale-105 active:scale-95 cursor-pointer"
+              to={activeTable ? `/menu?table=${activeTable}` : '/menu'}
+              className="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-[#671628] hover:bg-[#521120] text-white text-xs font-semibold shadow-xs transition-all hover:scale-105 active:scale-95 cursor-pointer"
+              title="Open Food Menu to order dishes"
             >
               <UtensilsCrossed className="w-3.5 h-3.5 text-[#FABE24]" />
-              <span>Order More Dishes</span>
+              <span>Explore Food Menu</span>
             </Link>
+          }
+        />
 
-            <Link
-              to="/book-table"
-              className="bg-white hover:bg-[#FAF7F2] text-[#4C1824] border border-[#EADBCC] px-4 py-2.5 rounded-full text-xs font-semibold flex items-center gap-2 shadow-xs transition-all hover:scale-105 cursor-pointer"
-            >
-              <Calendar className="w-3.5 h-3.5" />
-              <span>Book Table</span>
-            </Link>
-          </div>
-        </div>
-
-        {/* Filters */}
-        <div className="flex items-center justify-between flex-wrap gap-4">
-          <div className="flex items-center gap-2 bg-white p-1 rounded-2xl border border-[#EADBCC] shadow-xs">
-            <button
-              onClick={() => setFilter('all')}
-              className={`px-4 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer ${
-                filter === 'all'
-                  ? 'bg-[#4C1824] text-white shadow-xs'
-                  : 'text-[#754D45] hover:bg-[#FAF7F2]'
-              }`}
-            >
-              All Orders ({customerOrders.length})
-            </button>
-            <button
-              onClick={() => setFilter('active')}
-              className={`px-4 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer ${
-                filter === 'active'
-                  ? 'bg-[#4C1824] text-white shadow-xs'
-                  : 'text-[#754D45] hover:bg-[#FAF7F2]'
-              }`}
-            >
-              Active in Kitchen ({customerOrders.filter(o => o.status !== 'Served').length})
-            </button>
-            <button
-              onClick={() => setFilter('completed')}
-              className={`px-4 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer ${
-                filter === 'completed'
-                  ? 'bg-[#4C1824] text-white shadow-xs'
-                  : 'text-[#754D45] hover:bg-[#FAF7F2]'
-              }`}
-            >
-              Served / Completed ({customerOrders.filter(o => o.status === 'Served').length})
-            </button>
-          </div>
-
-          <span className="text-xs text-[#754D45]">
-            Showing <strong>{filteredOrders.length}</strong> dining orders
-          </span>
-        </div>
-
-        {/* Orders List */}
-        {filteredOrders.length === 0 ? (
-          <div className="bg-white rounded-3xl p-12 text-center border border-[#EADBCC] shadow-xs space-y-4">
-            <div className="w-16 h-16 rounded-full bg-[#FAF5EE] text-[#4C1824] mx-auto flex items-center justify-center">
-              <ShoppingBag className="w-8 h-8" />
-            </div>
-            <h3 className="font-serif text-2xl font-bold text-[#2B181C]">No Orders Placed Yet</h3>
-            <p className="text-sm text-[#754D45] max-w-md mx-auto">
-              Explore our luxury food menu or book your table reservation to begin your dining experience.
+        {/* Header matching Reference Image */}
+        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 pt-1">
+          <div>
+            <span className="text-xs font-bold uppercase tracking-wider text-[#671628] block mb-1">
+              YOUR ACCOUNT
+            </span>
+            <h1 className="font-serif text-3xl sm:text-4xl font-bold text-[#5B1121] tracking-tight">
+              My Orders & Table Dining
+            </h1>
+            <p className="text-[#6E6466] text-sm sm:text-[15px] mt-1 font-sans">
+              View your past orders and table reservations.
             </p>
-            <div className="flex items-center justify-center gap-3 pt-2">
-              <Link
-                to="/menu"
-                className="bg-[#4C1824] hover:bg-[#38111A] text-white px-6 py-2.5 rounded-full text-xs font-bold shadow-md transition-all hover:scale-105"
-              >
-                Browse Food Menu
-              </Link>
-              <Link
-                to="/book-table"
-                className="bg-white border border-[#EADBCC] text-[#4C1824] px-6 py-2.5 rounded-full text-xs font-bold hover:bg-[#FAF7F2] transition-all"
-              >
-                Book a Table
-              </Link>
-            </div>
           </div>
-        ) : (
-          <div className="space-y-6">
-            {filteredOrders.map((order) => {
-              const isReady = order.status === 'Ready to Serve' || order.status === 'Ready';
-              const isServed = order.status === 'Served';
-              const isPreparing = order.status === 'Preparing';
 
-              const orderTotal = (order.items || []).reduce((sum, item) => sum + (item.price * item.qty), 0);
+          {/* Top Right Toggle Pills: Today vs Previous */}
+          <div className="flex items-center gap-2 self-start sm:self-auto">
+            <button
+              onClick={() => setPeriodFilter('today')}
+              className={`px-4 sm:px-5 py-2 rounded-full text-xs sm:text-sm font-semibold flex items-center gap-2 transition cursor-pointer ${periodFilter === 'today'
+                  ? 'bg-[#671628] text-white shadow-xs'
+                  : 'bg-white border border-[#E5DDD9] text-[#4A3B32] hover:bg-[#FAF7F2]'
+                }`}
+            >
+              <Calendar className="w-4 h-4" />
+              <span>Today</span>
+            </button>
+
+            <button
+              onClick={() => setPeriodFilter('previous')}
+              className={`px-4 sm:px-5 py-2 rounded-full text-xs sm:text-sm font-semibold flex items-center gap-2 transition cursor-pointer ${periodFilter === 'previous'
+                  ? 'bg-[#671628] text-white shadow-xs'
+                  : 'bg-white border border-[#E5DDD9] text-[#4A3B32] hover:bg-[#FAF7F2]'
+                }`}
+            >
+              <Clock className="w-4 h-4" />
+              <span>Previous</span>
+            </button>
+          </div>
+        </div>
+
+        {/* Category Filter Tabs */}
+        <div className="flex items-center gap-2 sm:gap-3 flex-wrap">
+          {/* All Orders */}
+          <button
+            onClick={() => setActiveTab('all')}
+            className={`px-4 sm:px-5 py-2 rounded-full text-xs sm:text-sm font-medium flex items-center gap-2 transition cursor-pointer ${activeTab === 'all'
+                ? 'bg-[#671628] text-white shadow-xs'
+                : 'bg-white border border-[#671628]/35 text-[#671628] hover:bg-[#671628]/5'
+              }`}
+          >
+            <Utensils className="w-4 h-4" />
+            <span>All Orders ({tabCounts.all})</span>
+          </button>
+
+          {/* Dining Orders */}
+          <button
+            onClick={() => setActiveTab('dining')}
+            className={`px-4 sm:px-5 py-2 rounded-full text-xs sm:text-sm font-medium flex items-center gap-2 transition cursor-pointer ${activeTab === 'dining'
+                ? 'bg-[#671628] text-white shadow-xs'
+                : 'bg-white border border-[#671628]/35 text-[#671628] hover:bg-[#671628]/5'
+              }`}
+          >
+            <Utensils className="w-4 h-4" />
+            <span>Dining Orders ({tabCounts.dining})</span>
+          </button>
+
+          {/* Table Bookings */}
+          <button
+            onClick={() => setActiveTab('booking')}
+            className={`px-4 sm:px-5 py-2 rounded-full text-xs sm:text-sm font-medium flex items-center gap-2 transition cursor-pointer ${activeTab === 'booking'
+                ? 'bg-[#671628] text-white shadow-xs'
+                : 'bg-white border border-[#671628]/35 text-[#671628] hover:bg-[#671628]/5'
+              }`}
+          >
+            <Calendar className="w-4 h-4" />
+            <span>Table Bookings ({tabCounts.booking})</span>
+          </button>
+
+          {/* Cancelled */}
+          <button
+            onClick={() => setActiveTab('cancelled')}
+            className={`px-4 sm:px-5 py-2 rounded-full text-xs sm:text-sm font-medium flex items-center gap-2 transition cursor-pointer ${activeTab === 'cancelled'
+                ? 'bg-[#671628] text-white shadow-xs'
+                : 'bg-white border border-[#671628]/35 text-[#671628] hover:bg-[#671628]/5'
+              }`}
+          >
+            <X className="w-4 h-4" />
+            <span>Cancelled ({tabCounts.cancelled})</span>
+          </button>
+        </div>
+
+        {/* Success Toast when dish is deleted */}
+        {deleteSuccessToast && (
+          <div className="bg-[#FEF2F2] border border-[#FECACA] p-3 rounded-2xl flex items-center justify-between gap-3 text-xs text-[#991B1B] animate-in fade-in">
+            <div className="flex items-center gap-2">
+              <CheckCircle2 className="w-4 h-4 text-[#DC2626] shrink-0" />
+              <span>{deleteSuccessToast}</span>
+            </div>
+            <button
+              onClick={() => setDeleteSuccessToast('')}
+              className="text-[#991B1B] p-1 rounded-full cursor-pointer"
+            >
+              <X className="w-3.5 h-3.5" />
+            </button>
+          </div>
+        )}
+
+        {/* Render separate cards per Request / Booking Session */}
+        <div className="space-y-6">
+          {visibleGroups.length === 0 ? (
+            <div className="bg-white rounded-3xl p-12 text-center border border-[#EFE7E4] shadow-xs space-y-3">
+              <Utensils className="w-10 h-10 text-[#D84E5F] mx-auto opacity-50" />
+              <h3 className="font-serif text-lg font-bold text-[#2D2224]">No Orders Found</h3>
+              <p className="text-xs text-[#796B6E]">
+                There are no orders or reservations found in this section.
+              </p>
+            </div>
+          ) : (
+            visibleGroups.map((group) => {
+              const isCardOpen = !collapsedCardIds.has(group.id);
+              const groupItems = filterGroupItems(group.items);
+              const groupTotal = groupItems.reduce((sum, item) => sum + (parseFloat(item.amount) || 0), 0);
 
               return (
-                <div 
-                  key={order.id} 
-                  className="bg-white rounded-3xl p-6 sm:p-8 border border-[#EADBCC] shadow-sm hover:shadow-md transition-all space-y-6"
+                <div
+                  key={group.id}
+                  className="bg-white rounded-3xl p-5 sm:p-7 shadow-[0_4px_24px_rgba(0,0,0,0.03)] border border-[#EFE7E4] space-y-4"
                 >
-                  {/* Order Top Bar */}
-                  <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 pb-4 border-b border-[#F0E5D8]">
-                    <div>
-                      <div className="flex items-center gap-2 flex-wrap">
-                        <span className="font-mono font-bold text-xs bg-[#4C1824] text-white px-2.5 py-0.5 rounded-lg">
-                          {order.id}
+                  {/* Card Top Header */}
+                  <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-3 pb-3 border-b border-[#FAF0EB]">
+                    <div className="flex flex-col gap-1.5">
+                      <div className="flex items-center gap-2.5 flex-wrap">
+                        <span className={`w-2.5 h-2.5 rounded-full ${group.status === 'Cancelled' ? 'bg-[#DC2626]' : 'bg-[#671628]'}`} />
+                        <h3 className="font-serif font-bold text-base sm:text-lg text-[#2D2224]">
+                          {group.title}
+                        </h3>
+                        <span className="text-xs bg-[#FAF0EB] text-[#671628] font-bold px-2.5 py-0.5 rounded-full border border-[#671628]/15">
+                          Table {group.tableNumber}
                         </span>
-                        <span className="font-mono text-xs text-[#754D45]">
-                          KOT Ticket: <strong className="text-[#2B181C]">{order.kotId}</strong>
+                        <span className="text-xs bg-[#F5EFEB] text-[#553E42] font-semibold px-2 py-0.5 rounded-md">
+                          Booking #{group.bookingId}
                         </span>
-                        <span className="text-xs text-[#754D45]">
-                          • Placed {order.time || '10 mins ago'}
-                        </span>
+                        {group.status === 'Active Request' ? (
+                          <span className="text-xs bg-[#ECFDF5] text-[#065F46] font-bold px-2.5 py-0.5 rounded-full border border-[#A7F3D0] flex items-center gap-1.5">
+                            <span className="w-1.5 h-1.5 rounded-full bg-[#10B981] animate-pulse" />
+                            <span>Active Request</span>
+                          </span>
+                        ) : group.status === 'Cancelled' ? (
+                          <span className="text-xs bg-[#FEECEB] text-[#DC2626] font-semibold px-2.5 py-0.5 rounded-full border border-[#FCD6D6]">
+                            Cancelled
+                          </span>
+                        ) : (
+                          <span className="text-xs bg-[#F4F0EC] text-[#7A6B6E] font-semibold px-2.5 py-0.5 rounded-full">
+                            Completed
+                          </span>
+                        )}
                       </div>
-                      <h3 className="font-serif text-xl font-bold text-[#2B181C] mt-1">
-                        Table {order.tableNumber} Service • Session #{order.sessionId}
-                      </h3>
+
+                      {/* Booking Reservation Details Subtitle */}
+                      <div className="flex items-center gap-3 text-xs text-[#796B6E] flex-wrap font-sans">
+                        {group.date && (
+                          <span className="flex items-center gap-1">
+                            <Calendar className="w-3.5 h-3.5 text-[#671628]" />
+                            <span>{group.date}</span>
+                          </span>
+                        )}
+                        {group.time && (
+                          <span className="flex items-center gap-1">
+                            <Clock className="w-3.5 h-3.5 text-[#671628]" />
+                            <span>{group.time}</span>
+                          </span>
+                        )}
+                        {group.guests && (
+                          <span className="flex items-center gap-1">
+                            <Users className="w-3.5 h-3.5 text-[#671628]" />
+                            <span>{group.guests}</span>
+                          </span>
+                        )}
+                        {group.area && (
+                          <span className="flex items-center gap-1">
+                            <MapPin className="w-3.5 h-3.5 text-[#671628]" />
+                            <span>{group.area}</span>
+                          </span>
+                        )}
+                      </div>
                     </div>
 
-                    <div className="flex items-center gap-2">
-                      <span className={`px-3 py-1 rounded-full text-xs font-bold flex items-center gap-1.5 ${
-                        isReady 
-                          ? 'bg-amber-100 text-amber-900 border border-amber-300 animate-pulse'
-                          : isServed 
-                          ? 'bg-emerald-50 text-emerald-800 border border-emerald-200'
-                          : isPreparing 
-                          ? 'bg-orange-50 text-orange-800 border border-orange-200'
-                          : 'bg-[#FAF5EE] text-[#754D45] border border-[#EADBCC]'
-                      }`}>
-                        <span className="w-1.5 h-1.5 rounded-full bg-current" />
-                        <span>{order.status === 'Ready to Serve' ? 'Ready at Pass' : order.status}</span>
+                    {/* RHS Action Buttons */}
+                    <div className="flex items-center gap-2 self-start sm:self-auto flex-wrap">
+                      {group.period === 'today' ? (
+                        <div className="inline-flex items-center rounded-full bg-[#671628] text-white shadow-xs overflow-hidden border border-[#521120]">
+                          <Link
+                            to="/customer/invoice"
+                            className="inline-flex items-center gap-2 pl-4 sm:pl-5 pr-2.5 py-2 text-xs sm:text-sm font-semibold hover:bg-black/10 transition-colors"
+                            title="Proceed to Payment"
+                          >
+                            <CreditCard className="w-4 h-4 text-[#FABE24]" />
+                            <span>Payment</span>
+                          </Link>
+                          <div className="w-[1px] h-4 bg-white/25" />
+                          <button
+                            type="button"
+                            onClick={() => toggleCard(group.id)}
+                            className="inline-flex items-center justify-center pl-2 pr-3 sm:pr-3.5 py-2 hover:bg-black/10 transition-colors text-white cursor-pointer"
+                            title={isCardOpen ? "Hide Table" : "Show Table"}
+                          >
+                            <ChevronDown className={`w-4 h-4 text-[#FABE24] transition-transform duration-200 ${isCardOpen ? 'rotate-180' : ''}`} />
+                          </button>
+                        </div>
+                      ) : (
+                        <div className="flex items-center gap-2">
+                          <Link
+                            to={`/customer/invoice?table=${group.tableNumber}&booking=${group.bookingId}`}
+                            className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full border border-[#671628]/30 bg-white hover:bg-[#FAF0EB] text-[#671628] text-xs font-semibold transition-all shadow-2xs"
+                            title="View Receipt & Invoice"
+                          >
+                            <CreditCard className="w-3.5 h-3.5 text-[#671628]" />
+                            <span>Invoice</span>
+                          </Link>
+                          <button
+                            type="button"
+                            onClick={() => toggleCard(group.id)}
+                            className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-[#671628] hover:bg-[#521120] text-white text-xs font-semibold shadow-xs transition-all cursor-pointer"
+                          >
+                            <span>{isCardOpen ? "Hide Table" : "Show Table"}</span>
+                            <ChevronDown className={`w-3.5 h-3.5 text-[#FABE24] transition-transform duration-200 ${isCardOpen ? 'rotate-180' : ''}`} />
+                          </button>
+                        </div>
+                      )}
+                    </div>
+                  </div>
+
+                  {/* Card Body: Table Bookings Tab vs Food Orders Table */}
+                  {activeTab === 'booking' ? (
+                    <div className="bg-[#FAF0EB]/60 rounded-2xl p-5 border border-[#671628]/15 space-y-3">
+                      <div className="flex items-center justify-between flex-wrap gap-2">
+                        <div className="flex items-center gap-2">
+                          <CalendarCheck className="w-5 h-5 text-[#671628]" />
+                          <span className="font-serif font-bold text-base text-[#5B1121]">Confirmed Table Reservation</span>
+                        </div>
+                        <Link
+                          to="/customer/bookings"
+                          className="text-xs font-semibold text-[#671628] hover:underline flex items-center gap-1"
+                        >
+                          <span>View Table Booking History</span>
+                          <ExternalLink className="w-3.5 h-3.5" />
+                        </Link>
+                      </div>
+                      <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs pt-1">
+                        <div className="bg-white p-3 rounded-xl border border-[#EFE7E4]">
+                          <span className="text-[#796B6E] block mb-1">Date & Time</span>
+                          <span className="font-bold text-[#2D2224]">{group.date} • {group.time}</span>
+                        </div>
+                        <div className="bg-white p-3 rounded-xl border border-[#EFE7E4]">
+                          <span className="text-[#796B6E] block mb-1">Table & Seating</span>
+                          <span className="font-bold text-[#2D2224]">Table {group.tableNumber} ({group.guests})</span>
+                        </div>
+                        <div className="bg-white p-3 rounded-xl border border-[#EFE7E4]">
+                          <span className="text-[#796B6E] block mb-1">Dining Area</span>
+                          <span className="font-bold text-[#2D2224]">{group.area}</span>
+                        </div>
+                        <div className="bg-white p-3 rounded-xl border border-[#EFE7E4]">
+                          <span className="text-[#796B6E] block mb-1">Reservation Status</span>
+                          <span className={`font-bold ${group.status === 'Cancelled' ? 'text-[#DC2626]' : 'text-[#065F46]'}`}>{group.status}</span>
+                        </div>
+                      </div>
+                    </div>
+                  ) : isCardOpen ? (
+                    <div className="space-y-4 animate-in fade-in slide-in-from-top-2 duration-200">
+                      <div className="overflow-x-auto">
+                        <table className="w-full text-left border-collapse min-w-[780px]">
+                          <thead>
+                            <tr className="bg-[#FAF0EB] text-[#4A2D33] text-xs sm:text-sm font-semibold">
+                              <th className="py-3.5 px-4 rounded-l-2xl w-60">Date & Time</th>
+                              <th className="py-3.5 px-4 w-44">Order Type</th>
+                              <th className="py-3.5 px-4">Order Details</th>
+                              <th className="py-3.5 px-4 text-center w-24">Qty</th>
+                              <th className="py-3.5 px-4 text-right rounded-r-2xl pr-6 w-36">Amount</th>
+                            </tr>
+                          </thead>
+                          <tbody className="divide-y divide-[#F5EDE8] text-xs sm:text-sm font-hanken">
+                            {groupItems.length === 0 ? (
+                              <tr>
+                                <td colSpan="5" className="py-8 text-center text-[#75696B]">
+                                  <div className="flex flex-col items-center justify-center gap-2">
+                                    <Utensils className="w-6 h-6 text-[#671628]/40" />
+                                    <span className="font-medium">No dishes ordered yet for Table {group.tableNumber}.</span>
+                                    {group.period === 'today' && (
+                                      <Link
+                                        to={`/menu?table=${group.tableNumber}`}
+                                        className="text-xs text-[#671628] font-bold underline hover:text-[#521120]"
+                                      >
+                                        Explore Food Menu to order dishes
+                                      </Link>
+                                    )}
+                                  </div>
+                                </td>
+                              </tr>
+                            ) : (
+                              groupItems.map((item) => (
+                                <SwipeableOrderRow
+                                  key={item.id}
+                                  item={item}
+                                  onInitiateDelete={(dish) => setDishToDelete(dish)}
+                                  renderOrderTypeBadge={renderOrderTypeBadge}
+                                />
+                              ))
+                            )}
+                          </tbody>
+                        </table>
+                      </div>
+
+                      {/* Footer */}
+                      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pt-3 border-t border-[#F5EDE8]">
+                        <div className="flex items-center gap-1.5 text-xs text-[#796B6E]">
+                          <Info className="w-4 h-4 text-[#796B6E]" />
+                          <span>
+                            {groupItems.length} {groupItems.length === 1 ? 'order item' : 'order items'} recorded for Table {group.tableNumber}
+                          </span>
+                        </div>
+
+                        <div className="flex items-center gap-3 self-end sm:self-auto">
+                          <span className="text-xs sm:text-sm font-medium text-[#796B6E]">Total Spent</span>
+                          <div className="bg-[#FAF0EB] text-[#5B1121] px-4 py-1.5 rounded-2xl font-bold text-base sm:text-lg">
+                            ₹{groupTotal.toFixed(2)}
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+                  ) : (
+                    <div
+                      onClick={() => toggleCard(group.id)}
+                      className="py-3.5 px-4 rounded-2xl bg-[#FAF0EB]/60 hover:bg-[#FAF0EB] text-[#671628] flex items-center justify-between text-xs sm:text-sm cursor-pointer transition-all border border-[#671628]/10 group"
+                      title="Click to expand orders table"
+                    >
+                      <div className="flex items-center gap-2">
+                        <Utensils className="w-4 h-4 text-[#D84E5F]" />
+                        <span className="font-semibold text-[#5B1121]">
+                          {groupItems.length} orders recorded
+                        </span>
+                        <span className="text-[#796B6E]">
+                          • Total Spent: <strong className="text-[#5B1121]">₹{groupTotal.toFixed(2)}</strong>
+                        </span>
+                      </div>
+                      <span className="text-xs font-semibold text-[#671628] group-hover:underline flex items-center gap-1.5">
+                        <span>View Orders Table</span>
+                        <ChevronDown className="w-3.5 h-3.5 text-[#671628]" />
                       </span>
                     </div>
-                  </div>
-
-                  {/* Dishes Grid */}
-                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
-                    {(order.items || []).map((item, idx) => (
-                      <div key={idx} className="p-3 rounded-2xl bg-[#FAF7F2] border border-[#EADBCC]/70 flex items-start justify-between gap-2 text-xs">
-                        <div>
-                          <div className="flex items-center gap-1.5 font-bold text-[#2B181C]">
-                            <span className="text-[#4C1824]">{item.qty}x</span>
-                            <span>{item.name}</span>
-                          </div>
-                          {item.customizations && (
-                            <p className="text-[11px] text-[#754D45] mt-0.5">
-                              {item.customizations}
-                            </p>
-                          )}
-                        </div>
-                        <span className="font-bold text-[#2B181C] whitespace-nowrap">
-                          {formatCurrency(item.price * item.qty)}
-                        </span>
-                      </div>
-                    ))}
-                  </div>
-
-                  {/* Order Footer & Direct Action Buttons */}
-                  <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 pt-4 border-t border-[#F0E5D8]">
-                    <div className="flex items-center gap-3 text-xs text-[#754D45]">
-                      <span>Server: <strong className="text-[#2B181C]">{order.waiter || 'Julian Vance'}</strong></span>
-                      <span>•</span>
-                      <span>Total Amount: <strong className="text-base text-[#4C1824] font-bold">{formatCurrency(orderTotal * 1.10)}</strong> (Inc. GST)</span>
-                    </div>
-
-                    {/* Step 6 & Step 7 Flow Links */}
-                    <div className="flex items-center gap-2 flex-wrap w-full sm:w-auto">
-                      {/* Step 6: Live Order Tracking */}
-                      <Link
-                        to={`/customer/order-tracking?orderId=${order.id}`}
-                        className="flex-1 sm:flex-initial bg-[#FABE24] hover:bg-[#E5AC18] text-[#1F1416] px-4 py-2 rounded-full text-xs font-bold flex items-center justify-center gap-1.5 shadow-xs transition-all hover:scale-105 cursor-pointer"
-                        title="View live 5-stage kitchen preparation progress"
-                      >
-                        <Navigation className="w-3.5 h-3.5" />
-                        <span>Track Order (Step 6)</span>
-                      </Link>
-
-                      {/* Step 7: Payment & Invoice */}
-                      <Link
-                        to={`/customer/invoice?orderId=${order.id}`}
-                        className="flex-1 sm:flex-initial bg-[#4C1824] hover:bg-[#38111A] text-white px-4 py-2 rounded-full text-xs font-bold flex items-center justify-center gap-1.5 shadow-xs transition-all hover:scale-105 cursor-pointer"
-                        title="View and download certified tax invoice"
-                      >
-                        <Receipt className="w-3.5 h-3.5 text-[#FABE24]" />
-                        <span>Invoice (Step 7)</span>
-                      </Link>
-                    </div>
-                  </div>
-
+                  )}
                 </div>
               );
-            })}
+            })
+          )}
+        </div>
+
+        {/* Requirement 3: Compact, Small Warning Card with Professional English (Image 3) */}
+        {dishToDelete && (
+          <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4">
+            <div className="bg-white rounded-2xl max-w-sm w-full p-5 sm:p-6 border border-[#FCD6D6] shadow-xl space-y-3.5 animate-in fade-in zoom-in-95 text-center">
+              <div className="w-11 h-11 rounded-full bg-[#FEECEB] text-[#DC2626] flex items-center justify-center mx-auto border-2 border-[#FEE2E2]">
+                <AlertTriangle className="w-5 h-5" />
+              </div>
+
+              <div className="space-y-1">
+                <h3 className="font-serif text-lg font-bold text-[#2D2528]">
+                  Remove Dish from Order?
+                </h3>
+                <p className="text-xs text-[#5E5052] leading-relaxed">
+                  Are you sure you want to remove <span className="font-semibold text-[#8B1D2C]">"{dishToDelete.details}"</span> from your order?
+                </p>
+              </div>
+
+              <div className="grid grid-cols-2 gap-2.5 pt-2">
+                <button
+                  onClick={() => setDishToDelete(null)}
+                  className="px-3.5 py-2 rounded-full border border-[#E5DDD9] text-[#554749] hover:bg-[#FAF7F2] font-semibold text-xs transition-all cursor-pointer"
+                >
+                  Cancel
+                </button>
+                <button
+                  onClick={handleDeleteConfirm}
+                  className="px-3.5 py-2 rounded-full bg-[#DC2626] hover:bg-[#B91C1C] text-white font-semibold text-xs shadow-xs transition-all cursor-pointer flex items-center justify-center gap-1.5"
+                >
+                  <Trash2 className="w-3.5 h-3.5" />
+                  <span>Remove Dish</span>
+                </button>
+              </div>
+            </div>
           </div>
         )}
 

@@ -205,3 +205,4 @@ export const outdoorTables = [
 ];
 
 export const allTables = [...indoorTables, ...outdoorTables];
+

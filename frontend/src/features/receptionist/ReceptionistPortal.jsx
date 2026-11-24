@@ -1,44 +1,211 @@
-import React, { useState } from 'react';
-import Sidebar from '../../components/layout/Sidebar';
+import React, { useState, useRef, useEffect } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { useAppStore } from '../../store/store';
 import { formatCurrency, formatDate, getQrCodeUrl } from '../../utils/helpers';
+import { allTables } from '../../data/restaurantTables';
 import Button from '../../components/common/Button';
 import Input from '../../components/common/Input';
 import { 
-  ConciergeBell, 
-  CalendarClock, 
-  Users, 
-  UserCheck, 
-  QrCode, 
-  CreditCard, 
-  UtensilsCrossed, 
-  XCircle, 
-  MessageSquareWarning, 
-  Bell, 
-  User, 
-  Search, 
-  Plus, 
-  CheckCircle2, 
-  Clock, 
-  MapPin, 
-  Layers, 
-  Menu, 
-  Eye, 
-  Phone, 
-  X, 
-  Check, 
-  AlertCircle 
+  ArrowRight,
+  ConciergeBell,
+  Home,
+  Calendar,
+  Users,
+  User,
+  LogOut,
+  Bell,
+  ChevronDown,
+  Clock,
+  CheckCircle2,
+  X,
+  Search,
+  Plus,
+  QrCode,
+  CalendarClock,
+  Menu,
+  Check,
+  AlertCircle,
+  Filter,
+  Eye,
+  Settings,
+  CreditCard,
+  XCircle,
+  LogIn,
+  UserPlus,
+  RotateCw,
+  ChevronLeft,
+  ChevronRight,
+  Sparkles,
+  MapPin,
+  Camera,
+  Pencil,
+  Mail,
+  Phone,
+  Briefcase,
+  IdCard,
+  Building2,
+  Upload,
+  Trash2
 } from 'lucide-react';
 
+// Custom SVG Icons matching Reference Images
+
+const HeaderTableIcon = ({ className = "w-4 h-4 text-white" }) => (
+  <svg width="18" height="18" className={className} viewBox="0 0 24 24" fill="currentColor">
+    <rect x="6" y="8" width="12" height="4" rx="1.5" />
+    <rect x="7.5" y="12" width="2" height="7" rx="0.5" />
+    <rect x="14.5" y="12" width="2" height="7" rx="0.5" />
+    <rect x="2.5" y="6" width="2" height="7" rx="1" />
+    <rect x="2.5" y="13" width="1.5" height="6" rx="0.5" />
+    <rect x="19.5" y="6" width="2" height="7" rx="1" />
+    <rect x="20" y="13" width="1.5" height="6" rx="0.5" />
+  </svg>
+);
+
+const CircleTableIcon = ({ className = "w-5 h-5", color = "#4A4545" }) => (
+  <svg width="20" height="20" className={className} viewBox="0 0 24 24" fill={color}>
+    <rect x="7" y="8" width="10" height="4" rx="1" />
+    <rect x="8.5" y="12" width="1.5" height="7" rx="0.5" />
+    <rect x="14" y="12" width="1.5" height="7" rx="0.5" />
+    <rect x="2.5" y="6" width="2.5" height="7" rx="1" />
+    <rect x="3" y="13" width="1.5" height="6" rx="0.5" />
+    <rect x="19" y="6" width="2.5" height="7" rx="1" />
+    <rect x="19.5" y="13" width="1.5" height="6" rx="0.5" />
+  </svg>
+);
+
+const CircleChairIcon = ({ className = "w-5 h-5", color = "currentColor" }) => (
+  <svg width="20" height="20" className={className} viewBox="0 0 24 24" fill={color}>
+    <rect x="7.5" y="4" width="9" height="7" rx="2" />
+    <rect x="6.5" y="11.5" width="11" height="3" rx="1" />
+    <path d="M8 14.5L7 20.5h1.8l0.7-6h5l0.7 6H17l-1-6" />
+  </svg>
+);
+
+const CircleSprayIcon = ({ className = "w-5 h-5", color = "#9333EA" }) => (
+  <svg width="20" height="20" className={className} viewBox="0 0 24 24" fill={color}>
+    <path d="M12 2h2a1 1 0 0 1 1 1v1h-4V3a1 1 0 0 1 1-1z" />
+    <path d="M11 4h3v2h-3z" />
+    <path d="M10 6h4l1 3H9l1-3z" />
+    <path d="M16 6l3.5-1.5a0.5 0.5 0 0 1 .6.7L18.5 8H16V6z" />
+    <rect x="8" y="9" width="8" height="12" rx="2" />
+  </svg>
+);
+
+const TableWithChairsIcon = ({ className = "w-5 h-5" }) => (
+  <svg width="20" height="20" className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+    <rect x="5" y="8" width="14" height="5.5" rx="1" />
+    <path d="M8 13.5v5.5" />
+    <path d="M16 13.5v5.5" />
+    <path d="M2 9V5a1.5 1.5 0 0 1 1.5-1.5h1" />
+    <path d="M22 9V5a1.5 1.5 0 0 0-1.5-1.5h-1" />
+    <path d="M2 13h2" />
+    <path d="M20 13h2" />
+    <path d="M2.5 13v5.5" />
+    <path d="M21.5 13v5.5" />
+  </svg>
+);
+
+const SolidChairIcon = ({ className = "w-5 h-5", color = "#78716C" }) => (
+  <svg width="20" height="20" className={className} viewBox="0 0 24 24" fill={color}>
+    <path d="M7 11V6a2 2 0 0 1 2-2h6a2 2 0 0 1 2 2v5h2a2 2 0 0 1 2 2v3a2 2 0 0 1-2 2h-1v2a1 1 0 0 1-1 1h-1a1 1 0 0 1-1-1v-2H9v2a1 1 0 0 1-1 1H7a1 1 0 0 1-1-1v-2H5a2 2 0 0 1-2-2v-3a2 2 0 0 1 2-2h2z" />
+  </svg>
+);
+
+const ArmchairIcon = ({ className = "w-5 h-5" }) => (
+  <svg width="20" height="20" className={className} viewBox="0 0 24 24" fill="currentColor">
+    <path d="M7 11V6a2 2 0 0 1 2-2h6a2 2 0 0 1 2 2v5h2a2 2 0 0 1 2 2v3a2 2 0 0 1-2 2h-1v2a1 1 0 0 1-1 1h-1a1 1 0 0 1-1-1v-2H9v2a1 1 0 0 1-1 1H7a1 1 0 0 1-1-1v-2H5a2 2 0 0 1-2-2v-3a2 2 0 0 1 2-2h2z" />
+  </svg>
+);
+
+const DiningChairIcon = ({ className = "w-5 h-5", color = "currentColor" }) => (
+  <svg width="20" height="20" className={className} viewBox="0 0 24 24" fill={color}>
+    <rect x="7.5" y="3" width="9" height="7.5" rx="2" />
+    <rect x="6" y="11" width="12" height="3.5" rx="1.5" />
+    <path d="M7.5 14.5L6.5 21h2l0.5-6.5h6l0.5 6.5h2l-1-6.5" />
+  </svg>
+);
+
+const SolidSprayIcon = ({ className = "w-5 h-5", color = "#9333EA" }) => (
+  <svg width="20" height="20" className={className} viewBox="0 0 24 24" fill={color}>
+    <path d="M12 2h2a1 1 0 0 1 1 1v1h-4V3a1 1 0 0 1 1-1z" />
+    <path d="M11 4h3v2h-3z" />
+    <path d="M10 6h4l1 3H9l1-3z" />
+    <path d="M16 6l3.5-1.5a0.5 0.5 0 0 1 .6.7L18.5 8H16V6z" />
+    <rect x="8" y="9" width="8" height="12" rx="2" />
+  </svg>
+);
+
+const WalletIcon = ({ className = "w-5 h-5" }) => (
+  <svg width="20" height="20" className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+    <path d="M21 12V7H5a2 2 0 0 1 0-4h14v4" />
+    <path d="M3 7v13a2 2 0 0 0 2 2h16v-5" />
+    <path d="M16 12h5v4h-5a2 2 0 0 1 0-4z" />
+  </svg>
+);
+
 export const ReceptionistPortal = () => {
-  const [activeTab, setActiveTab] = useState('dashboard');
+  const navigate = useNavigate();
+  const [activeTab, setActiveTab] = useState('reservations');
   const [sidebarOpen, setSidebarOpen] = useState(false);
+  const [notificationsOpen, setNotificationsOpen] = useState(false);
+  const [profileDropdownOpen, setProfileDropdownOpen] = useState(false);
+  const [dateDropdownOpen, setDateDropdownOpen] = useState(false);
+
+  const profileRef = useRef(null);
+  const notifRef = useRef(null);
+  const dateRef = useRef(null);
+  const filterRef = useRef(null);
+  const guestFilterRef = useRef(null);
+  // 24 Tables Master Registry matching Reference Image
+  const INITIAL_TABLES_DATA = [
+    { id: 'T01', diningArea: 'Indoor', capacity: '2 / 4', status: 'Available', guestName: 'Sophia Montgomery', bookingId: 'BK-1021', reservationId: 'RSV-5676', assignedWaiter: 'Rahul Mehta' },
+    { id: 'T02', diningArea: 'Indoor', capacity: '4', status: 'Reserved', guestName: 'Amit Sharma', bookingId: 'BK-1023', reservationId: 'RSV-5678', assignedWaiter: 'Rahul Mehta' },
+    { id: 'T03', diningArea: 'Outdoor', capacity: '4', status: 'Occupied', guestName: 'Neha Patel', bookingId: 'BK-1024', reservationId: 'RSV-5679', assignedWaiter: 'Pooja Singh' },
+    { id: 'T04', diningArea: 'Indoor', capacity: '6', status: 'Cleaning', guestName: 'David Kim', bookingId: 'BK-1025', reservationId: 'RSV-5680', assignedWaiter: 'Pooja Singh' },
+    { id: 'T05', diningArea: 'Outdoor', capacity: '2', status: 'Available', guestName: 'Priya Sharma', bookingId: 'BK-1026', reservationId: 'RSV-5681', assignedWaiter: 'Amit Sharma' },
+    { id: 'T06', diningArea: 'Indoor', capacity: '4', status: 'Reserved', guestName: 'Michael Brown', bookingId: 'BK-1027', reservationId: 'RSV-5682', assignedWaiter: 'Vikas Verma' },
+    { id: 'T07', diningArea: 'Outdoor', capacity: '4', status: 'Occupied', guestName: 'Victoria Kensington', bookingId: 'BK-1028', reservationId: 'RSV-5683', assignedWaiter: 'Priya Nair' },
+    { id: 'T08', diningArea: 'Indoor', capacity: '6', status: 'Available', guestName: 'Lord Alistair Sterling', bookingId: 'BK-1029', reservationId: 'RSV-5684', assignedWaiter: 'Rahul Mehta' },
+    { id: 'T09', diningArea: 'Outdoor', capacity: '2', status: 'Available', guestName: 'Sarah Johnson', bookingId: 'BK-1030', reservationId: 'RSV-5685', assignedWaiter: 'Pooja Singh' },
+    { id: 'T10', diningArea: 'Indoor', capacity: '4', status: 'Occupied', guestName: 'Siddharth Verma', bookingId: 'BK-1031', reservationId: 'RSV-5686', assignedWaiter: 'Amit Sharma' },
+    { id: 'T11', diningArea: 'Outdoor', capacity: '4', status: 'Reserved', guestName: 'Pooja Singh', bookingId: 'BK-1032', reservationId: 'RSV-5687', assignedWaiter: 'Vikas Verma' },
+    { id: 'T12', diningArea: 'Indoor', capacity: '6', status: 'Cleaning', guestName: 'Kuruva Mahesh', bookingId: 'BK-1033', reservationId: 'RSV-5688', assignedWaiter: 'Priya Nair' },
+    { id: 'T13', diningArea: 'Outdoor', capacity: '2', status: 'Available', guestName: 'Daniel Kim', bookingId: 'BK-1034', reservationId: 'RSV-5689', assignedWaiter: 'Rahul Mehta' },
+    { id: 'T14', diningArea: 'Indoor', capacity: '4', status: 'Occupied', guestName: 'Olivia Wilson', bookingId: 'BK-1035', reservationId: 'RSV-5690', assignedWaiter: 'Pooja Singh' },
+    { id: 'T15', diningArea: 'Outdoor', capacity: '4', status: 'Reserved', guestName: 'Emily Clark', bookingId: 'BK-1036', reservationId: 'RSV-5691', assignedWaiter: 'Amit Sharma' },
+    { id: 'T16', diningArea: 'Indoor', capacity: '6', status: 'Available', guestName: 'James Anderson', bookingId: 'BK-1037', reservationId: 'RSV-5692', assignedWaiter: 'Vikas Verma' },
+    { id: 'T17', diningArea: 'Outdoor', capacity: '2', status: 'Occupied', guestName: 'Lisa Ray', bookingId: 'BK-1038', reservationId: 'RSV-5693', assignedWaiter: 'Priya Nair' },
+    { id: 'T18', diningArea: 'Indoor', capacity: '4', status: 'Reserved', guestName: 'Alexander White', bookingId: 'BK-1039', reservationId: 'RSV-5694', assignedWaiter: 'Rahul Mehta' },
+    { id: 'T19', diningArea: 'Outdoor', capacity: '4', status: 'Available', guestName: 'Grace Hopper', bookingId: 'BK-1040', reservationId: 'RSV-5695', assignedWaiter: 'Pooja Singh' },
+    { id: 'T20', diningArea: 'Indoor', capacity: '6', status: 'Cleaning', guestName: 'Alan Turing', bookingId: 'BK-1041', reservationId: 'RSV-5696', assignedWaiter: 'Amit Sharma' },
+    { id: 'T21', diningArea: 'Outdoor', capacity: '2', status: 'Available', guestName: 'Ada Lovelace', bookingId: 'BK-1042', reservationId: 'RSV-5697', assignedWaiter: 'Vikas Verma' },
+    { id: 'T22', diningArea: 'Indoor', capacity: '4', status: 'Occupied', guestName: 'Charles Babbage', bookingId: 'BK-1043', reservationId: 'RSV-5698', assignedWaiter: 'Priya Nair' },
+    { id: 'T23', diningArea: 'Outdoor', capacity: '4', status: 'Reserved', guestName: 'Claude Shannon', bookingId: 'BK-1044', reservationId: 'RSV-5699', assignedWaiter: 'Rahul Mehta' },
+    { id: 'T24', diningArea: 'Indoor', capacity: '6', status: 'Reserved', guestName: 'Margaret Hamilton', bookingId: 'BK-1045', reservationId: 'RSV-5700', assignedWaiter: 'Pooja Singh' }
+  ];
+
+  const [tablesList, setTablesList] = useState(INITIAL_TABLES_DATA);
+  const [tableSearch, setTableSearch] = useState('');
+  const [tableCapacityFilter, setTableCapacityFilter] = useState('All');
+  const [tableAreaFilter, setTableAreaFilter] = useState('All Areas');
+  const [tableStatusFilter, setTableStatusFilter] = useState('All Status');
+  const [capacityDropdownOpen, setCapacityDropdownOpen] = useState(false);
+  const [areaDropdownOpen, setAreaDropdownOpen] = useState(false);
+  const [statusDropdownOpen, setStatusDropdownOpen] = useState(false);
+  const [tablePage, setTablePage] = useState(1);
+  const [selectedTableDetails, setSelectedTableDetails] = useState(null);
+  const [selectedTableRows, setSelectedTableRows] = useState([]);
+
+  const capacityFilterRef = useRef(null);
+  const areaFilterRef = useRef(null);
+  const statusFilterRef = useRef(null);
+
 
   // Centralized Store
   const { 
     currentUser, 
     tables, 
-    updateTableStatus, 
     sessions, 
     startTableSession, 
     settleSessionPayment, 
@@ -50,21 +217,58 @@ export const ReceptionistPortal = () => {
     waitingList, 
     addWaitingGuest, 
     updateWaitingStatus, 
-    complaints, 
     notifications, 
-    markNotificationRead 
+    markNotificationRead,
+    logout
   } = useAppStore();
+
+  // Close dropdowns on outside click
+  useEffect(() => {
+    const handleOutsideClick = (e) => {
+      if (profileRef.current && !profileRef.current.contains(e.target)) {
+        setProfileDropdownOpen(false);
+      }
+      if (notifRef.current && !notifRef.current.contains(e.target)) {
+        setNotificationsOpen(false);
+      }
+      if (dateRef.current && !dateRef.current.contains(e.target)) {
+        setDateDropdownOpen(false);
+      }
+      if (filterRef.current && !filterRef.current.contains(e.target)) {
+        setReservationFilterOpen(false);
+      }
+      if (guestFilterRef.current && !guestFilterRef.current.contains(e.target)) {
+        setGuestFilterOpen(false);
+      }
+      if (capacityFilterRef.current && !capacityFilterRef.current.contains(e.target)) {
+        setCapacityDropdownOpen(false);
+      }
+      if (areaFilterRef.current && !areaFilterRef.current.contains(e.target)) {
+        setAreaDropdownOpen(false);
+      }
+      if (statusFilterRef.current && !statusFilterRef.current.contains(e.target)) {
+        setStatusDropdownOpen(false);
+      }
+    };
+    document.addEventListener('mousedown', handleOutsideClick);
+    return () => document.removeEventListener('mousedown', handleOutsideClick);
+  }, []);
+
+  // Handle Logout -> Redirect to Login Page
+  const handleLogout = () => {
+    if (logout) logout();
+    navigate('/login');
+  };
 
   // Search & Filters
   const [guestSearch, setGuestSearch] = useState('');
   const [qrInputCode, setQrInputCode] = useState('');
   const [verifiedBooking, setVerifiedBooking] = useState(null);
-  const [selectedTableNumber, setSelectedTableNumber] = useState(1);
+  const [selectedTableNumber, setSelectedTableNumber] = useState('T01');
 
   // Modals
   const [newReservationModal, setNewReservationModal] = useState(false);
   const [newWaitModal, setNewWaitModal] = useState(false);
-  const [complaintModal, setComplaintModal] = useState(false);
   const [viewVoucherModal, setViewVoucherModal] = useState(null);
 
   // Form states
@@ -77,54 +281,634 @@ export const ReceptionistPortal = () => {
     name: '', phone: '', guests: '2 People', waitTime: '15 mins', notes: ''
   });
 
-  const [complaintForm, setComplaintForm] = useState({
-    guest: '', table: 'Table 2', issue: ''
-  });
+  // Receptionist Profile Constants & State
+  const DEFAULT_AVATAR = "https://images.unsplash.com/photo-1573496359142-b8d87734a5a2?auto=format&fit=crop&w=300&q=80";
+  const FALLBACK_AVATAR = "https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=300&q=80";
 
-  // Sidebar navigation mapping according to Specification
-  const navLinks = [
-    { label: '1. Dashboard', icon: ConciergeBell, tabId: 'dashboard' },
-    { label: '2. Reservations', icon: CalendarClock, tabId: 'reservations', badge: bookings.filter(b => b.status === 'Confirmed').length },
-    { label: '3. Waiting List Queue', icon: Clock, tabId: 'waiting-list', badge: waitingList.filter(w => w.status === 'Waiting').length },
-    { label: '4. Customer Directory', icon: Users, tabId: 'customers' },
-    { label: '5. QR Check-in & Sessions', icon: QrCode, tabId: 'checkin-sessions', badge: sessions.filter(s => s.status === 'Active').length },
-    { label: '6. Payment Status', icon: CreditCard, tabId: 'payments' },
-    { label: '7. Orders Overview', icon: UtensilsCrossed, tabId: 'orders-view' },
-    { label: '8. Cancellations', icon: XCircle, tabId: 'cancellations', badge: bookings.filter(b => b.status === 'Cancelled').length },
-    { label: '9. Feedback & Complaints', icon: MessageSquareWarning, tabId: 'complaints' },
-    { label: '10. Live Notifications', icon: Bell, tabId: 'notifications', badge: notifications.filter(n => n.unread).length },
-    { label: '11. My Profile', icon: User, tabId: 'profile' },
+  const PRESET_AVATARS = [
+    { id: 1, label: 'Modern Executive', url: 'https://images.unsplash.com/photo-1573496359142-b8d87734a5a2?auto=format&fit=crop&w=300&q=80' },
+    { id: 2, label: 'Silhouette', url: 'https://images.unsplash.com/photo-1580489944761-15a19d654956?auto=format&fit=crop&w=300&q=80' },
+    { id: 3, label: 'Young Professional', url: 'https://images.unsplash.com/photo-1539571696357-5a69c17a67c6?auto=format&fit=crop&w=300&q=80' },
+    { id: 4, label: 'Formal Manager', url: 'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?auto=format&fit=crop&w=300&q=80' },
+    { id: 5, label: 'Senior Concierge', url: 'https://images.unsplash.com/photo-1500648767791-00dcc994a43e?auto=format&fit=crop&w=300&q=80' },
+    { id: 6, label: 'Classic Host', url: 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=300&q=80' }
   ];
 
-  // QR Code Verification and Table Check-In
-  const handleVerifyQR = (e) => {
+  const [profileData, setProfileData] = useState(() => {
+    try {
+      const saved = localStorage.getItem('receptionist_profile_data');
+      if (saved) return JSON.parse(saved);
+    } catch (e) {}
+    return {
+      name: "Riya Sharma",
+      role: "Receptionist",
+      avatar: DEFAULT_AVATAR,
+      desk: "Front Desk & Reservations Concierge",
+      email: "riya.sharma@auradining.com",
+      phone: "+91 98765 00123",
+      gender: "Female",
+      dob: "18 Aug 1998",
+      employeeId: "REC-001",
+      department: "Front Desk & Concierge",
+      joiningDate: "10 Jan 2025",
+      location: "Mumbai, India"
+    };
+  });
+
+  const receptionistProfile = profileData;
+
+  // Edit Profile & Photo Modals State
+  const [editProfileModalOpen, setEditProfileModalOpen] = useState(false);
+  const [editProfileForm, setEditProfileForm] = useState(() => ({ ...profileData }));
+  const [photoModalOpen, setPhotoModalOpen] = useState(false);
+  const [photoSuccessMsg, setPhotoSuccessMsg] = useState('');
+  const fileInputRef = useRef(null);
+
+  const updateProfileAvatar = (newAvatarUrl) => {
+    setProfileData(prev => {
+      const updated = { ...prev, avatar: newAvatarUrl };
+      try {
+        localStorage.setItem('receptionist_profile_data', JSON.stringify(updated));
+        localStorage.setItem('receptionist_profile_avatar', newAvatarUrl);
+      } catch (e) {}
+      return updated;
+    });
+    setEditProfileForm(prev => ({ ...prev, avatar: newAvatarUrl }));
+    setPhotoSuccessMsg('Photo updated successfully!');
+    setTimeout(() => setPhotoSuccessMsg(''), 2500);
+  };
+
+  const handlePhotoUpload = (e) => {
+    const file = e.target.files && e.target.files[0];
+    if (!file) return;
+
+    if (!file.type.startsWith('image/')) {
+      alert('Please select an image file (JPEG, PNG, WEBP, etc.)');
+      return;
+    }
+
+    if (file.size > 5 * 1024 * 1024) {
+      alert('Image file size must be less than 5MB');
+      return;
+    }
+
+    const reader = new FileReader();
+    reader.onload = (uploadEvent) => {
+      const dataUrl = uploadEvent.target.result;
+      updateProfileAvatar(dataUrl);
+    };
+    reader.readAsDataURL(file);
+    e.target.value = '';
+  };
+
+  const handleDeletePhoto = () => {
+    const targetAvatar = (profileData.avatar === DEFAULT_AVATAR) ? FALLBACK_AVATAR : DEFAULT_AVATAR;
+    setProfileData(prev => {
+      const updated = { ...prev, avatar: targetAvatar };
+      try {
+        localStorage.setItem('receptionist_profile_data', JSON.stringify(updated));
+        localStorage.setItem('receptionist_profile_avatar', targetAvatar);
+      } catch (e) {}
+      return updated;
+    });
+    setEditProfileForm(prev => ({ ...prev, avatar: targetAvatar }));
+    setPhotoSuccessMsg(targetAvatar === FALLBACK_AVATAR ? 'Photo removed' : 'Photo reset to default');
+    setTimeout(() => setPhotoSuccessMsg(''), 2500);
+  };
+
+  const handleSaveProfile = (e) => {
     e.preventDefault();
-    const found = bookings.find(b => 
-      b.qrCode?.toUpperCase() === qrInputCode.trim().toUpperCase() ||
-      b.id.toUpperCase() === qrInputCode.trim().toUpperCase()
-    );
-    if (found) {
-      setVerifiedBooking(found);
-    } else {
-      alert("Invalid QR Code or Booking ID. Please verify the customer voucher.");
-      setVerifiedBooking(null);
+    setProfileData(editProfileForm);
+    try {
+      localStorage.setItem('receptionist_profile_data', JSON.stringify(editProfileForm));
+    } catch (err) {}
+    setEditProfileModalOpen(false);
+    alert('Profile updated successfully!');
+  };
+
+  // Reference Reservations matching Reference Image 1 exactly
+  const REFERENCE_RESERVATIONS = [
+    {
+      id: 'RES-001',
+      customerName: 'Sophia Montgomery',
+      email: 'sophia.montgomery@gmail.com',
+      contactNumber: '+91 98765 43210',
+      date: '16 Nov 2026',
+      time: '07:00 PM',
+      guests: '4',
+      diningType: 'Indoor',
+      tableNo: 'T08',
+      status: 'Confirmed',
+      paymentMethod: 'Online',
+      paymentStatus: 'Paid',
+      amount: '₹460',
+      transactionId: 'TXN123456789',
+      specialRequest: 'Birthday Celebration'
+    },
+    {
+      id: 'RES-002',
+      customerName: 'Sarah Johnson',
+      email: 'sarah.johnson@gmail.com',
+      contactNumber: '+91 87654 32109',
+      date: '16 Nov 2026',
+      time: '07:30 PM',
+      guests: '2',
+      diningType: 'Outdoor',
+      tableNo: 'T01',
+      status: 'Pending',
+      paymentMethod: 'Cash',
+      paymentStatus: 'Pending',
+      amount: '₹350',
+      transactionId: 'TXN987654321',
+      specialRequest: 'Corner table with quiet ambiance'
+    },
+    {
+      id: 'RES-003',
+      customerName: 'David Kim',
+      email: 'david.kim@gmail.com',
+      contactNumber: '+91 76543 21098',
+      date: '16 Nov 2026',
+      time: '07:45 PM',
+      guests: '3',
+      diningType: 'Indoor',
+      tableNo: 'T03',
+      status: '15 min late',
+      paymentMethod: 'Online',
+      paymentStatus: 'Paid',
+      amount: '₹520',
+      transactionId: 'TXN456789123',
+      specialRequest: 'Window view requested'
+    },
+    {
+      id: 'RES-004',
+      customerName: 'Priya Sharma',
+      email: 'priya.sharma@gmail.com',
+      contactNumber: '+91 65432 10987',
+      date: '16 Nov 2026',
+      time: '08:15 PM',
+      guests: '2',
+      diningType: 'Indoor',
+      tableNo: 'T05',
+      status: 'Checked-in',
+      paymentMethod: 'Cash',
+      paymentStatus: 'Collected',
+      amount: '₹280',
+      transactionId: 'TXN321654987',
+      specialRequest: 'Anniversary rose on table'
+    },
+    {
+      id: 'RES-005',
+      customerName: 'Michael Brown',
+      email: 'michael.brown@gmail.com',
+      contactNumber: '+91 54321 09876',
+      date: '16 Nov 2026',
+      time: '08:30 PM',
+      guests: '5',
+      diningType: 'Outdoor',
+      tableNo: 'T02',
+      status: 'Cancelled',
+      paymentMethod: 'Online',
+      paymentStatus: 'Failed',
+      amount: '₹640',
+      transactionId: 'TXN789123456',
+      specialRequest: 'High chair needed for toddler'
+    },
+    {
+      id: 'RES-006',
+      customerName: 'Robert Wilson',
+      email: 'robert.wilson@gmail.com',
+      contactNumber: '+91 97654 32101',
+      date: '16 Nov 2026',
+      time: '08:45 PM',
+      guests: '4',
+      diningType: 'Indoor',
+      tableNo: 'T09',
+      status: 'Confirmed',
+      paymentMethod: 'Online',
+      paymentStatus: 'Paid',
+      amount: '₹580',
+      transactionId: 'TXN654987123',
+      specialRequest: 'Vegetarian menu recommendation'
+    },
+    {
+      id: 'RES-007',
+      customerName: 'Emily Davis',
+      email: 'emily.davis@gmail.com',
+      contactNumber: '+91 86543 21092',
+      date: '16 Nov 2026',
+      time: '09:00 PM',
+      guests: '2',
+      diningType: 'Outdoor',
+      tableNo: 'T04',
+      status: 'Pending',
+      paymentMethod: 'Cash',
+      paymentStatus: 'Pending',
+      amount: '₹320',
+      transactionId: 'TXN876543219',
+      specialRequest: 'Candlelight setup'
+    },
+    {
+      id: 'RES-008',
+      customerName: 'James Taylor',
+      email: 'james.taylor@gmail.com',
+      contactNumber: '+91 75432 10983',
+      date: '16 Nov 2026',
+      time: '09:15 PM',
+      guests: '6',
+      diningType: 'Indoor',
+      tableNo: 'T06',
+      status: 'Checked-in',
+      paymentMethod: 'Online',
+      paymentStatus: 'Paid',
+      amount: '₹890',
+      transactionId: 'TXN543216789',
+      specialRequest: 'Family dinner seating together'
+    },
+    {
+      id: 'RES-009',
+      customerName: 'Jessica Anderson',
+      email: 'jessica.anderson@gmail.com',
+      contactNumber: '+91 64321 09874',
+      date: '16 Nov 2026',
+      time: '09:30 PM',
+      guests: '3',
+      diningType: 'Indoor',
+      tableNo: 'T10',
+      status: 'Confirmed',
+      paymentMethod: 'Online',
+      paymentStatus: 'Paid',
+      amount: '₹420',
+      transactionId: 'TXN234567891',
+      specialRequest: 'Champagne on arrival'
+    },
+    {
+      id: 'RES-010',
+      customerName: 'Daniel Thomas',
+      email: 'daniel.thomas@gmail.com',
+      contactNumber: '+91 53210 98765',
+      date: '16 Nov 2026',
+      time: '09:45 PM',
+      guests: '2',
+      diningType: 'Outdoor',
+      tableNo: 'T07',
+      status: 'Cancelled',
+      paymentMethod: 'Cash',
+      paymentStatus: 'Failed',
+      amount: '₹290',
+      transactionId: 'TXN345678912',
+      specialRequest: 'None'
+    },
+    {
+      id: 'RES-011',
+      customerName: 'Ananya Patel',
+      email: 'ananya.patel@gmail.com',
+      contactNumber: '+91 91234 56780',
+      date: '16 Nov 2026',
+      time: '10:00 PM',
+      guests: '4',
+      diningType: 'Indoor',
+      tableNo: 'T12',
+      status: 'Confirmed',
+      paymentMethod: 'Online',
+      paymentStatus: 'Paid',
+      amount: '₹750',
+      transactionId: 'TXN912345678',
+      specialRequest: 'Birthday cake cutting'
+    },
+    {
+      id: 'RES-012',
+      customerName: 'Kabir Mehta',
+      email: 'kabir.mehta@gmail.com',
+      contactNumber: '+91 92345 67891',
+      date: '16 Nov 2026',
+      time: '10:15 PM',
+      guests: '5',
+      diningType: 'Outdoor',
+      tableNo: 'T11',
+      status: 'Pending',
+      paymentMethod: 'Cash',
+      paymentStatus: 'Pending',
+      amount: '₹610',
+      transactionId: 'TXN823456789',
+      specialRequest: 'Outdoor smoking area requested'
+    }
+  ];
+
+  // Reservations Page States
+  const [customReservations, setCustomReservations] = useState(REFERENCE_RESERVATIONS);
+  const [reservationSearch, setReservationSearch] = useState('');
+  const [reservationFilter, setReservationFilter] = useState('All');
+  const [reservationFilterOpen, setReservationFilterOpen] = useState(false);
+  const [reservationsPage, setReservationsPage] = useState(1);
+  const [reservationsPerPage, setReservationsPerPage] = useState(5);
+  const [viewBookingDetailsModal, setViewBookingDetailsModal] = useState(null);
+  const [rescheduleBookingModal, setRescheduleBookingModal] = useState(null);
+  const [rescheduleDate, setRescheduleDate] = useState('17 Nov 2026');
+  const [rescheduleTime, setRescheduleTime] = useState('08:30 PM');
+  const [rescheduleGuests, setRescheduleGuests] = useState('3');
+
+  useEffect(() => {
+    if (rescheduleBookingModal) {
+      setRescheduleDate('17 Nov 2026');
+      setRescheduleTime('08:30 PM');
+      setRescheduleGuests(rescheduleBookingModal.guests ? `${parseInt(rescheduleBookingModal.guests)}` : '3');
+    }
+  }, [rescheduleBookingModal]);
+
+  // Clean Reference Reservations (Exact 5 rows matching Reference Image 1)
+  const combinedReservations = customReservations;
+
+  // Filtered reservations according to Search and Status Filter
+  const filteredReservations = combinedReservations.filter(item => {
+    const matchesSearch = 
+      item.customerName.toLowerCase().includes(reservationSearch.toLowerCase()) ||
+      item.id.toLowerCase().includes(reservationSearch.toLowerCase()) ||
+      item.contactNumber.includes(reservationSearch);
+    const matchesFilter = reservationFilter === 'All' || item.status.toLowerCase() === reservationFilter.toLowerCase();
+    return matchesSearch && matchesFilter;
+  });
+
+  const totalReservationPages = Math.ceil(filteredReservations.length / reservationsPerPage) || 1;
+  const paginatedReservations = filteredReservations.slice(
+    (reservationsPage - 1) * reservationsPerPage,
+    reservationsPage * reservationsPerPage
+  );
+
+  // Booking Status Badge (Exact Pill style with colored dot from Image 1)
+  const renderBookingStatusBadge = (status) => {
+    switch (status) {
+      case '15 min late':
+      case 'Late':
+        return (
+          <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-[#FDE8EC] text-[#E11D48] border border-[#FCD2D9]">
+            <Clock className="w-3.5 h-3.5 text-[#E11D48]" />
+            15 min late
+          </span>
+        );
+      case 'Confirmed':
+        return (
+          <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-medium bg-[#DCFCE7] text-[#15803D]">
+            <span className="w-1.5 h-1.5 rounded-full bg-[#16A34A]"></span>
+            Confirmed
+          </span>
+        );
+      case 'Pending':
+        return (
+          <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-medium bg-[#FFEDD5] text-[#C2410C]">
+            <span className="w-1.5 h-1.5 rounded-full bg-[#EA580C]"></span>
+            Pending
+          </span>
+        );
+      case 'Checked-in':
+        return (
+          <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-medium bg-[#E0F2FE] text-[#0369A1]">
+            <span className="w-1.5 h-1.5 rounded-full bg-[#0284C7]"></span>
+            Checked-in
+          </span>
+        );
+      case 'Checked-out':
+        return (
+          <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-medium bg-[#F3E8FF] text-[#7E22CE]">
+            <span className="w-1.5 h-1.5 rounded-full bg-[#9333EA]"></span>
+            Checked-out
+          </span>
+        );
+      case 'Cancelled':
+        return (
+          <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-medium bg-[#FEE2E2] text-[#B91C1C]">
+            <span className="w-1.5 h-1.5 rounded-full bg-[#DC2626]"></span>
+            Cancelled
+          </span>
+        );
+      case 'Completed':
+      default:
+        return (
+          <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-medium bg-[#F3E8FF] text-[#7E22CE]">
+            <span className="w-1.5 h-1.5 rounded-full bg-[#9333EA]"></span>
+            {status || 'Completed'}
+          </span>
+        );
     }
   };
 
+  // Payment Status Badge (Exact Pill style with colored dot from Image 1)
+  const renderPaymentStatusBadge = (status) => {
+    switch (status) {
+      case 'Paid':
+        return (
+          <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-medium bg-[#DCFCE7] text-[#15803D]">
+            <span className="w-1.5 h-1.5 rounded-full bg-[#16A34A]"></span>
+            Paid
+          </span>
+        );
+      case 'Pending':
+        return (
+          <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-medium bg-[#FEF3C7] text-[#B45309]">
+            <span className="w-1.5 h-1.5 rounded-full bg-[#F59E0B]"></span>
+            Pending
+          </span>
+        );
+      case 'Collected':
+        return (
+          <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-medium bg-[#DCFCE7] text-[#15803D]">
+            <span className="w-1.5 h-1.5 rounded-full bg-[#16A34A]"></span>
+            Collected
+          </span>
+        );
+      case 'Failed':
+        return (
+          <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-medium bg-[#FEE2E2] text-[#B91C1C]">
+            <span className="w-1.5 h-1.5 rounded-full bg-[#DC2626]"></span>
+            Failed
+          </span>
+        );
+      default:
+        return (
+          <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-medium bg-[#F3F4F6] text-[#374151]">
+            <span className="w-1.5 h-1.5 rounded-full bg-[#9CA3AF]"></span>
+            {status || 'Pending'}
+          </span>
+        );
+    }
+  };
+
+  // Booking Modal Action Handlers
+  const handleModalConfirm = (id) => {
+    setCustomReservations(prev => prev.map(r => r.id === id ? { ...r, status: 'Confirmed' } : r));
+    if (viewBookingDetailsModal && viewBookingDetailsModal.id === id) {
+      setViewBookingDetailsModal(prev => ({ ...prev, status: 'Confirmed' }));
+    }
+    alert(`Reservation ${id} has been confirmed!`);
+  };
+
+  const handleModalCheckout = (id) => {
+    setCustomReservations(prev => prev.map(r => r.id === id ? { ...r, status: 'Checked-out' } : r));
+    if (viewBookingDetailsModal && viewBookingDetailsModal.id === id) {
+      setViewBookingDetailsModal(prev => ({ ...prev, status: 'Checked-out' }));
+    }
+    alert(`Reservation ${id} has been checked out successfully!`);
+  };
+
+  const handleModalCancel = (id) => {
+    cancelBooking(id);
+    setCustomReservations(prev => prev.map(r => r.id === id ? { ...r, status: 'Cancelled' } : r));
+    if (viewBookingDetailsModal && viewBookingDetailsModal.id === id) {
+      setViewBookingDetailsModal(prev => ({ ...prev, status: 'Cancelled' }));
+    }
+    alert(`Reservation ${id} has been cancelled.`);
+  };
+
+  const handleModalReschedule = (id, newDate, newTime, newGuests) => {
+    setCustomReservations(prev => prev.map(r => r.id === id ? { 
+      ...r, 
+      date: newDate, 
+      time: newTime, 
+      guests: newGuests ? `${newGuests}` : r.guests,
+      status: 'Confirmed'
+    } : r));
+    if (viewBookingDetailsModal && viewBookingDetailsModal.id === id) {
+      setViewBookingDetailsModal(prev => ({ 
+        ...prev, 
+        date: newDate, 
+        time: newTime, 
+        guests: newGuests ? `${newGuests}` : prev.guests,
+        status: 'Confirmed'
+      }));
+    }
+    setRescheduleBookingModal(null);
+    alert(`Reservation ${id} successfully rescheduled to ${newDate} at ${newTime}!`);
+  };
+
+  const handleModalCheckIn = (booking) => {
+    handlePerformCheckIn(booking);
+    setCustomReservations(prev => prev.map(r => r.id === booking.id ? { ...r, status: 'Checked-in' } : r));
+    if (viewBookingDetailsModal && viewBookingDetailsModal.id === booking.id) {
+      setViewBookingDetailsModal(prev => ({ ...prev, status: 'Checked-in' }));
+    }
+  };
+
+  // Initial Reference Bookings (Matching Image 1 Table Data)
+  const initialReservationsList = REFERENCE_RESERVATIONS;
+
+  // Reference Guests List matching Reference Image exactly
+  const REFERENCE_GUESTS = [
+    {
+      id: 'GST-001',
+      customerName: 'Amit Sharma',
+      phoneNumber: '+91 98765 43210',
+      email: 'amit@gmail.com',
+      totalVisits: 5,
+      lastVisit: '14 Nov 2026',
+      guestType: 'Returning',
+      tier: 'Gold Connoisseur',
+      favoriteTable: 'Table T08 (Window Booth)',
+      notes: 'Prefers quiet corner table, always orders Chef Reserve Cabernet.',
+      totalSpent: '₹14,200'
+    },
+    {
+      id: 'GST-002',
+      customerName: 'Neha Patel',
+      phoneNumber: '+91 87654 32109',
+      email: 'neha@gmail.com',
+      totalVisits: 1,
+      lastVisit: '10 Nov 2026',
+      guestType: 'New',
+      tier: 'Silver Patron',
+      favoriteTable: 'Table T01 (Outdoor Terrace)',
+      notes: 'First-time diner, interested in tasting menu.',
+      totalSpent: '₹3,450'
+    },
+    {
+      id: 'GST-003',
+      customerName: 'Rahul Mehta',
+      phoneNumber: '+91 76543 21098',
+      email: 'rahul@gmail.com',
+      totalVisits: 3,
+      lastVisit: '12 Nov 2026',
+      guestType: 'Returning',
+      tier: 'Gold Connoisseur',
+      favoriteTable: 'Table T03 (Center Dining)',
+      notes: 'Allergic to peanuts, celebrations preferred table.',
+      totalSpent: '₹9,800'
+    },
+    {
+      id: 'GST-004',
+      customerName: 'Pooja Singh',
+      phoneNumber: '+91 65432 10987',
+      email: 'pooja@gmail.com',
+      totalVisits: 2,
+      lastVisit: '08 Nov 2026',
+      guestType: 'New',
+      tier: 'Silver Patron',
+      favoriteTable: 'Table T05 (Private Alcove)',
+      notes: 'Vegetarian preferences, likes non-alcoholic wine pairings.',
+      totalSpent: '₹5,600'
+    },
+    {
+      id: 'GST-005',
+      customerName: 'Siddharth Verma',
+      phoneNumber: '+91 54321 09876',
+      email: 'sid@gmail.com',
+      totalVisits: 6,
+      lastVisit: '15 Nov 2026',
+      guestType: 'Returning',
+      tier: 'Platinum Elite VIP',
+      favoriteTable: 'Table T02 (Executive Lounge)',
+      notes: 'Frequent VIP guest, preferred sommelier recommendation on arrival.',
+      totalSpent: '₹22,900'
+    }
+  ];
+
+  // Guests Page States
+  const [guestsList, setGuestsList] = useState(REFERENCE_GUESTS);
+  const [guestFilter, setGuestFilter] = useState('All');
+  const [guestFilterOpen, setGuestFilterOpen] = useState(false);
+  const [selectedGuestProfile, setSelectedGuestProfile] = useState(null);
+  const [guestPage, setGuestPage] = useState(1);
+
+  // Filtered Guests according to Search & Type Filter
+  const filteredGuests = guestsList.filter(g => {
+    const query = guestSearch.toLowerCase();
+    const matchesSearch = 
+      g.customerName.toLowerCase().includes(query) ||
+      g.id.toLowerCase().includes(query) ||
+      g.phoneNumber.includes(query) ||
+      g.email.toLowerCase().includes(query);
+    const matchesFilter = guestFilter === 'All' || g.guestType.toLowerCase() === guestFilter.toLowerCase();
+    return matchesSearch && matchesFilter;
+  });
+
+  // Upcoming Arrivals List (Matching Image 1 Bottom Left)
+  const upcomingArrivalsList = [
+    { name: 'Sophia Montgomery', time: '07:30 PM', guests: '4', area: 'Indoor', status: 'On Time' },
+    { name: 'Daniel Kim', time: '08:00 PM', guests: '2', area: 'Outdoor', status: 'On Time' },
+    { name: 'Olivia Wilson', time: '08:15 PM', guests: '3', area: 'Indoor', status: 'On Time' }
+  ];
+
+  // Navigation Links (Matching Image 1 Sidebar items)
+  const navItems = [
+    { id: 'dashboard', label: 'Dashboard', icon: Home },
+    { id: 'reservations', label: 'Reservations', icon: Calendar },
+    { id: 'guests', label: 'Guests', icon: Users },
+    { id: 'tables', label: 'Tables', icon: TableWithChairsIcon },
+    { id: 'profile', label: 'My Profile', icon: User }
+  ];
+
+  // Check-In Actions
   const handlePerformCheckIn = (booking) => {
-    // Generate 6-digit session, assign physical table, link customer
+    const assignedTable = selectedTableNumber || booking.table || booking.tableNo?.replace(/^Table\s*/i, '') || 'T01';
     const sessionId = startTableSession({
-      tableNumber: selectedTableNumber,
+      tableNumber: assignedTable,
       guestName: booking.customerName,
       guestPhone: booking.contactNumber,
       partySize: parseInt(booking.guests) || 2,
       reservationId: booking.id,
       advancePaid: booking.advancePaid || 50
     });
-    alert(`Guest Checked In Successfully!\nAssigned Table: Table ${selectedTableNumber}\nDaily 6-Digit Session ID Generated: #${sessionId}`);
+    alert(`Guest Checked In Successfully!\nAssigned Table: Table ${assignedTable}\nDaily 6-Digit Session ID Generated: #${sessionId}`);
     setVerifiedBooking(null);
     setQrInputCode('');
-    setActiveTab('checkin-sessions');
+    setActiveTab('tables');
   };
 
   const handleCreateReservation = (e) => {
@@ -146,468 +930,470 @@ export const ReceptionistPortal = () => {
   };
 
   return (
-    <div className="min-h-screen bg-[#F4EDE8] flex">
-      {/* Sidebar */}
-      <Sidebar
-        title="Reception Portal"
-        subtitle="Concierge & Front Desk"
-        isOpen={sidebarOpen}
-        onClose={() => setSidebarOpen(false)}
-        links={navLinks}
-        activeTab={activeTab}
-        onTabChange={(tab) => setActiveTab(tab)}
-      />
+    <div style={{ fontFamily: "'Hanken Grotesk', sans-serif" }} className="min-h-screen bg-[#FFF1F2] flex font-hanken text-[#2D2528] selection:bg-[#AC1F3D] selection:text-white">
+      
+      {/* Mobile Sidebar Overlay */}
+      {sidebarOpen && (
+        <div 
+          className="fixed inset-0 bg-black/60 z-40 lg:hidden backdrop-blur-xs transition-opacity"
+          onClick={() => setSidebarOpen(false)}
+        />
+      )}
 
-      <div className="flex-1 lg:pl-72 flex flex-col min-h-screen">
+      {/* ========================================================
+          SIDEBAR: ROYAL VELVET DAMSON / CABERNET WINE (EXACT IMAGE 1 DESIGN)
+          High-end UI/UX Designer Palette: #AC1F3D - #8F1533 with Wave Curve & Gold Accents
+         ======================================================== */}
+      <aside 
+        className={`fixed top-0 bottom-0 left-0 z-50 w-64 bg-gradient-to-b from-[#AC1F3D] via-[#A01D38] to-[#88142D] text-white flex flex-col justify-between transition-transform duration-300 shadow-2xl lg:translate-x-0 border-r border-[#88142D] overflow-hidden ${
+          sidebarOpen ? 'translate-x-0' : '-translate-x-full'
+        }`}
+      >
+        <div className="relative z-10 px-5 pt-6 pb-2">
+          
+          {/* Brand Header: Centered Botanical Leaf + Aura Dining + RECEPTION PORTAL */}
+          <div 
+            className="flex flex-col items-center text-center cursor-pointer group"
+            onClick={() => {
+              setActiveTab('dashboard');
+              setSidebarOpen(false);
+            }}
+          >
+            {/* Elegant Concierge / Reception Bell Logo */}
+            <ConciergeBell className="w-8 h-8 text-white mb-2 transition-transform group-hover:scale-110 stroke-[1.8]" />
+            
+            <h1 className="font-hanken text-[22px] font-bold text-white tracking-wide leading-tight">
+              Aura Dining
+            </h1>
+            <p className="text-[10px] uppercase font-semibold tracking-[0.25em] text-white/90 mt-1">
+              RECEPTION PORTAL
+            </p>
+          </div>
+
+          {/* Thin Divider under Brand Header */}
+          <div className="border-t border-white/20 mt-4 mb-4 w-full" />
+
+          {/* Navigation Items (Matching exact Reference UI) */}
+          <nav className="space-y-2">
+            {navItems.map((item) => {
+              const Icon = item.icon;
+              const isActive = activeTab === item.id;
+
+              return (
+                <button
+                  key={item.id}
+                  type="button"
+                  onClick={() => {
+                    setActiveTab(item.id);
+                    setSidebarOpen(false);
+                  }}
+                  className={`w-full flex items-center gap-3.5 px-4 py-2.5 rounded-xl text-[14px] transition-all text-left cursor-pointer ${
+                    isActive
+                      ? 'bg-gradient-to-r from-white via-white to-[#FCE2E6] text-[#8F1533] font-bold shadow-md shadow-black/10'
+                      : 'text-white hover:bg-white/10 font-medium'
+                  }`}
+                >
+                  <Icon className={`w-5 h-5 shrink-0 ${isActive ? 'text-[#8F1533]' : 'text-white'}`} />
+                  <span className="tracking-wide">{item.label}</span>
+                </button>
+              );
+            })}
+          </nav>
+        </div>
+
+        {/* Bottom Section: Thin Divider & Logout Button */}
+        <div className="relative z-10 px-5 pb-6 pt-0">
+          <div className="border-t border-white/20 mb-3 w-full" />
+          <button
+            type="button"
+            onClick={handleLogout}
+            className="w-full flex items-center gap-3.5 px-4 py-2.5 rounded-xl text-[14px] font-medium text-white hover:bg-white/10 transition-colors text-left cursor-pointer"
+          >
+            <LogOut className="w-5 h-5 shrink-0 text-white" />
+            <span className="tracking-wide">Logout</span>
+          </button>
+        </div>
+
+        {/* Organic Flowing Silk Wave Effect at Bottom (Matching Reference Image) */}
+        <div className="absolute bottom-0 left-0 right-0 h-48 pointer-events-none overflow-hidden select-none z-0">
+          <svg viewBox="0 0 260 180" className="w-full h-full" fill="none" preserveAspectRatio="none">
+            <defs>
+              <linearGradient id="sideWave1" x1="0%" y1="100%" x2="100%" y2="0%">
+                <stop offset="0%" stopColor="#C43B58" stopOpacity="0.6" />
+                <stop offset="100%" stopColor="#E57A90" stopOpacity="0.45" />
+              </linearGradient>
+              <linearGradient id="sideWave2" x1="0%" y1="100%" x2="100%" y2="0%">
+                <stop offset="0%" stopColor="#E06D84" stopOpacity="0.4" />
+                <stop offset="100%" stopColor="#F7CAD2" stopOpacity="0.3" />
+              </linearGradient>
+            </defs>
+            <path 
+              d="M0,180 L0,140 C45,135 95,160 150,130 C205,100 235,115 260,95 L260,180 Z" 
+              fill="url(#sideWave1)" 
+            />
+            <path 
+              d="M0,180 L0,155 C50,145 100,170 160,135 C210,105 240,120 260,110 L260,180 Z" 
+              fill="url(#sideWave2)" 
+            />
+            <path 
+              d="M0,165 C60,150 120,175 180,130 C220,100 245,115 260,100 L260,115 C240,130 210,115 160,145 C110,175 55,160 0,175 Z" 
+              fill="#F9D6DC" 
+              fillOpacity="0.25" 
+            />
+          </svg>
+        </div>
+      </aside>
+
+      {/* ========================================================
+          MAIN CONTENT AREA
+         ======================================================== */}
+      <div className="flex-1 lg:pl-64 flex flex-col min-h-screen min-w-0 w-full overflow-x-hidden">
         
-        {/* Top Header */}
-        <header className="h-20 bg-white border-b border-[#E8DDD8] px-6 flex items-center justify-between sticky top-0 z-30 shadow-sm">
-          <div className="flex items-center gap-4">
+        {/* TOP HEADER: CRISP LUXURY WHITE NAVBAR (MATCHING REFERENCE UI) */}
+        <header className="bg-white border-b border-[#FAE0E1] px-4 sm:px-8 py-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-4 sticky top-0 z-30 shadow-2xs w-full min-w-0">
+          
+          {/* Left Greeting */}
+          <div className="flex items-center gap-3">
             <button
               onClick={() => setSidebarOpen(true)}
-              className="lg:hidden p-2 rounded-lg text-[#2D2528] hover:bg-[#F4EDE8]"
+              className="lg:hidden p-2 rounded-xl bg-white border border-[#FAE0E1] text-[#2D2528] shadow-xs cursor-pointer hover:bg-[#F0EDE8] transition-colors"
+              aria-label="Open Navigation Menu"
             >
-              <Menu className="w-6 h-6" />
+              <Menu className="w-5 h-5" />
             </button>
             <div>
-              <h2 className="font-serif text-xl font-bold text-[#2D2528] capitalize">
-                Front Desk: {navLinks.find(l => l.tabId === activeTab)?.label.replace(/^\d+\.\s*/, '')}
+              <h2 className="font-hanken text-xl sm:text-2xl font-bold tracking-tight text-[#8F1533]">
+                {activeTab === 'reservations' 
+                  ? 'Reservations' 
+                  : activeTab === 'guests'
+                  ? 'Guests'
+                  : activeTab === 'tables'
+                  ? 'Tables'
+                  : 'Welcome Riya!'}
               </h2>
-              <p className="text-xs text-[#75696B]">Guest Arrivals, Table Check-In & Concierge Operations</p>
+              <p className="text-xs text-[#7A6E71] mt-0.5">
+                {activeTab === 'reservations' 
+                  ? 'Manage all reservations and bookings' 
+                  : activeTab === 'guests'
+                  ? 'Manage your guests and view their details.'
+                  : activeTab === 'tables'
+                  ? 'Manage table status and allocate tables to guests.'
+                  : "Here's what's happening at Aura Dining today."}
+              </p>
             </div>
           </div>
 
-          <div className="flex items-center gap-2">
-            <span className="hidden sm:inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#21845A]/15 text-[#21845A] border border-[#21845A]/30 text-xs font-semibold">
-              <span className="w-2 h-2 rounded-full bg-emerald-600 animate-pulse"></span>
-              Concierge Active
-            </span>
+          {/* Right Controls: Date Pill | Notification Bell | User Profile Pill */}
+          <div className="flex items-center gap-3 self-end sm:self-auto">
+            
+            {/* 1. Date Pill: Today, 16 Nov 2026 v */}
+            <div className="relative" ref={dateRef}>
+              <div
+                onClick={() => setDateDropdownOpen(!dateDropdownOpen)}
+                className="bg-white border border-[#FAE0E1] shadow-xs px-3.5 py-1.5 rounded-full flex items-center gap-2 text-xs font-semibold text-[#2D2528] cursor-pointer hover:bg-[#F0EDE8] transition-colors select-none"
+              >
+                <Calendar className="w-3.5 h-3.5 text-[#D94B68]" />
+                <span>Today, 16 Nov 2026</span>
+                <ChevronDown className="w-3.5 h-3.5 text-[#7A6E71]" />
+              </div>
+
+              {dateDropdownOpen && (
+                <div className="absolute right-0 mt-2 w-48 bg-white rounded-2xl border border-[#FAE0E1] shadow-xl p-3 z-50 text-xs animate-in fade-in zoom-in-95 duration-150">
+                  <p className="font-bold text-[#8F1533] mb-1">Calendar Service</p>
+                  <p className="text-[#7A6E71] text-[11px] mb-2">Dinner Shift: 06:00 PM - 11:30 PM</p>
+                  <button 
+                    onClick={() => setDateDropdownOpen(false)}
+                    className="w-full py-1 text-center bg-[#FAE0E1] rounded-lg text-[#AC1F3D] font-semibold hover:bg-[#FAE0E1] cursor-pointer"
+                  >
+                    Select Custom Date
+                  </button>
+                </div>
+              )}
+            </div>
+
+            {/* Time Pill matching reference image */}
+            <div className="bg-white border border-[#FAE0E1] shadow-xs px-3.5 py-1.5 rounded-full flex items-center gap-2 text-xs font-semibold text-[#2D2528] select-none">
+              <Clock className="w-3.5 h-3.5 text-[#D94B68]" />
+              <span>03:15 PM</span>
+            </div>
+
+            {/* 2. Notification Bell with Red Badge 3 */}
+            <div className="relative" ref={notifRef}>
+              <button 
+                onClick={() => setNotificationsOpen(!notificationsOpen)}
+                className="w-9 h-9 rounded-full bg-white border border-[#FAE0E1] shadow-xs flex items-center justify-center hover:bg-[#F0EDE8] transition-colors cursor-pointer relative"
+                aria-label="Notifications"
+              >
+                <Bell className="w-4 h-4 text-[#2D2528]" />
+                <span className="absolute -top-1 -right-1 w-4 h-4 bg-red-600 text-white rounded-full text-[10px] font-bold flex items-center justify-center shadow-xs">
+                  3
+                </span>
+              </button>
+
+              {notificationsOpen && (
+                <div className="absolute right-0 mt-2 w-80 bg-white rounded-2xl border border-[#FAE0E1] shadow-xl p-4 z-50 space-y-3 animate-in fade-in zoom-in-95 duration-150">
+                  <div className="flex justify-between items-center border-b border-[#FAE0E1] pb-2">
+                    <span className="font-bold text-xs text-[#2D2528]">Front Desk Notifications (3)</span>
+                    <button 
+                      onClick={() => setNotificationsOpen(false)}
+                      className="text-xs text-[#7A6E71] hover:text-[#2D2528] cursor-pointer"
+                    >
+                      Close
+                    </button>
+                  </div>
+                  <div className="space-y-2 text-xs">
+                    <div className="p-2.5 rounded-xl bg-[#FEF3C7]/40 border border-[#FEF3C7] flex items-start gap-2">
+                      <Clock className="w-4 h-4 text-amber-700 shrink-0 mt-0.5" />
+                      <div>
+                        <p className="font-bold text-[#2D2528]">VIP Arrival: Dr. Crane</p>
+                        <p className="text-[#7A6E71] text-[11px]">Reserved Table T04 in 15 minutes.</p>
+                      </div>
+                    </div>
+                    <div className="p-2.5 rounded-xl bg-[#EDF7F1] border border-[#D5EFE0] flex items-start gap-2">
+                      <CheckCircle2 className="w-4 h-4 text-emerald-700 shrink-0 mt-0.5" />
+                      <div>
+                        <p className="font-bold text-[#2D2528]">Table T01 Seated</p>
+                        <p className="text-[#7A6E71] text-[11px]">Sophia party of 4 checked in.</p>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              )}
+            </div>
+
+            {/* 3. Profile Pill with Avatar, Name, Role & Dropdown */}
+            <div className="relative" ref={profileRef}>
+              <div 
+                onClick={() => setProfileDropdownOpen(prev => !prev)}
+                className="bg-white border border-[#FAE0E1] shadow-xs pl-1.5 pr-3 py-1 rounded-full flex items-center gap-2 cursor-pointer hover:bg-[#F0EDE8] transition-colors focus:outline-hidden select-none"
+                aria-expanded={profileDropdownOpen}
+                aria-haspopup="true"
+                title="Profile Menu"
+              >
+                <img
+                  src={receptionistProfile.avatar}
+                  alt={receptionistProfile.name}
+                  className="w-7 h-7 rounded-full object-cover border border-[#FAE0E1]"
+                />
+                <div className="text-left">
+                  <p className="text-xs font-bold text-[#2D2528] leading-tight">
+                    {receptionistProfile.name}
+                  </p>
+                  <p className="text-[10px] text-[#7A6E71] leading-none">
+                    {receptionistProfile.role}
+                  </p>
+                </div>
+                <ChevronDown className={`w-3.5 h-3.5 text-[#7A6E71] ml-1 transition-transform duration-200 ${profileDropdownOpen ? 'rotate-180' : ''}`} />
+              </div>
+
+              {/* Profile Dropdown Menu */}
+              {profileDropdownOpen && (
+                <div className="absolute right-0 mt-2 w-52 bg-white rounded-2xl border border-[#FAE0E1] shadow-xl py-1.5 z-50 animate-in fade-in zoom-in-95 duration-150">
+                  <div className="px-3.5 py-2 border-b border-[#FAE0E1] flex items-center gap-2.5">
+                    <img
+                      src={receptionistProfile.avatar}
+                      alt={receptionistProfile.name}
+                      className="w-8 h-8 rounded-full object-cover border border-[#FAE0E1] shrink-0"
+                    />
+                    <div className="min-w-0">
+                      <p className="text-xs font-bold text-[#2D2528] truncate leading-tight">
+                        {receptionistProfile.name}
+                      </p>
+                      <p className="text-[10px] text-[#7A6E71] truncate">
+                        {receptionistProfile.desk}
+                      </p>
+                    </div>
+                  </div>
+
+                  <div className="py-1">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setActiveTab('profile');
+                        setProfileDropdownOpen(false);
+                      }}
+                      className="w-full px-3.5 py-2 flex items-center gap-2.5 text-xs text-[#2D2528] hover:bg-[#FAE0E1] hover:text-[#AC1F3D] font-semibold transition-colors text-left cursor-pointer group"
+                    >
+                      <User className="w-4 h-4 text-[#7A6E71] group-hover:text-[#AC1F3D] transition-colors" />
+                      <span>My Profile</span>
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setProfileDropdownOpen(false);
+                        handleLogout();
+                      }}
+                      className="w-full px-3.5 py-2 flex items-center gap-2.5 text-xs text-red-600 hover:bg-red-50 font-semibold transition-colors text-left cursor-pointer group"
+                    >
+                      <LogOut className="w-4 h-4 text-red-600 group-hover:scale-105 transition-transform" />
+                      <span>Logout</span>
+                    </button>
+                  </div>
+                </div>
+              )}
+            </div>
+
           </div>
         </header>
 
-        {/* Tab Content */}
-        <main className="p-6 sm:p-8 flex-1 space-y-8">
+        {/* ========================================================
+            TAB CONTENT: DASHBOARD (EXACT IMAGE 1 REFERENCE DESIGN)
+           ======================================================== */}
+        <main className="px-4 sm:px-6 lg:px-8 py-4 pb-10 flex-1 w-full min-w-0 space-y-5">
           
-          {/* ========================================================
-              1. DASHBOARD
-             ======================================================== */}
           {activeTab === 'dashboard' && (
-            <div className="space-y-8">
-              {/* Stats Bar */}
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
-                <div className="bg-white p-5 rounded-2xl border border-[#E8DDD8] shadow-sm">
-                  <p className="text-xs uppercase font-bold text-[#75696B]">Today's Arrivals</p>
-                  <p className="font-serif text-3xl font-bold text-[#75696B] mt-2">{bookings.length}</p>
-                  <p className="text-xs text-emerald-700 font-semibold mt-1">
-                    {bookings.filter(b => b.status === 'Checked-In').length} already seated
-                  </p>
+            <div className="space-y-6 animate-in fade-in duration-200">
+              
+              {/* ----------------------------------------------------
+                  1. TOP METRIC STAT CARDS (6 CARDS ACROSS IN A SINGLE ROW)
+                 ---------------------------------------------------- */}
+              <div className="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-6 gap-3 sm:gap-3.5">
+                
+                {/* Stat 1: Today's Bookings (12) */}
+                <div className="bg-white border border-[#FAE0E1] rounded-2xl p-3.5 sm:p-4 flex items-center gap-3 shadow-2xs hover:shadow-md hover:-translate-y-0.5 transition-all duration-200 cursor-default select-none">
+                  <div className="w-8 h-8 rounded-xl bg-[#FAE0E1] flex items-center justify-center text-[#D94B68] shrink-0">
+                    <Calendar className="w-4 h-4 text-[#D94B68]" />
+                  </div>
+                  <div>
+                    <p className="text-xl sm:text-2xl font-bold text-[#8F1533] leading-none">12</p>
+                    <p className="text-[11px] text-[#7A6E71] font-medium mt-1 leading-tight">Today's Bookings</p>
+                  </div>
                 </div>
 
-                <div className="bg-white p-5 rounded-2xl border border-[#E8DDD8] shadow-sm">
-                  <p className="text-xs uppercase font-bold text-[#75696B]">Waiting List Queue</p>
-                  <p className="font-serif text-3xl font-bold text-amber-700 mt-2">{waitingList.length}</p>
-                  <p className="text-xs text-[#75696B] mt-1">Walk-in parties in lounge</p>
+                {/* Stat 2: Upcoming Arrivals (8) */}
+                <div className="bg-white border border-[#FAE0E1] rounded-2xl p-3.5 sm:p-4 flex items-center gap-3 shadow-2xs hover:shadow-md hover:-translate-y-0.5 transition-all duration-200 cursor-default select-none">
+                  <div className="w-8 h-8 rounded-xl bg-[#FAE0E1] flex items-center justify-center text-[#D94B68] shrink-0">
+                    <Users className="w-4 h-4 text-[#D94B68]" />
+                  </div>
+                  <div>
+                    <p className="text-xl sm:text-2xl font-bold text-[#8F1533] leading-none">8</p>
+                    <p className="text-[11px] text-[#7A6E71] font-medium mt-1 leading-tight">Upcoming Arrivals</p>
+                  </div>
                 </div>
 
-                <div className="bg-white p-5 rounded-2xl border border-[#E8DDD8] shadow-sm">
-                  <p className="text-xs uppercase font-bold text-[#75696B]">Available Tables</p>
-                  <p className="font-serif text-3xl font-bold text-[#2D2528] mt-2">
-                    {tables.filter(t => t.status === 'Available').length} / {tables.length}
-                  </p>
-                  <p className="text-xs text-emerald-700 font-semibold mt-1">Ready for seating</p>
+                {/* Stat 3: Checked-in Guests (10) */}
+                <div className="bg-white border border-[#FAE0E1] rounded-2xl p-3.5 sm:p-4 flex items-center gap-3 shadow-2xs hover:shadow-md hover:-translate-y-0.5 transition-all duration-200 cursor-default select-none">
+                  <div className="w-8 h-8 rounded-xl bg-[#FAE0E1] flex items-center justify-center text-[#D94B68] shrink-0">
+                    <CheckCircle2 className="w-4 h-4 text-[#D94B68]" />
+                  </div>
+                  <div>
+                    <p className="text-xl sm:text-2xl font-bold text-[#8F1533] leading-none">10</p>
+                    <p className="text-[11px] text-[#7A6E71] font-medium mt-1 leading-tight">Checked-in Guests</p>
+                  </div>
                 </div>
 
-                <div className="bg-white p-5 rounded-2xl border border-[#E8DDD8] shadow-sm">
-                  <p className="text-xs uppercase font-bold text-[#75696B]">Active Table Sessions</p>
-                  <p className="font-serif text-3xl font-bold text-[#2D2528] mt-2">
-                    {sessions.filter(s => s.status === 'Active').length}
-                  </p>
-                  <p className="text-xs text-[#75696B] mt-1">With 6-digit session codes</p>
+                {/* Stat 4: Available Tables (6) */}
+                <div className="bg-white border border-[#FAE0E1] rounded-2xl p-3.5 sm:p-4 flex items-center gap-3 shadow-2xs hover:shadow-md hover:-translate-y-0.5 transition-all duration-200 cursor-default select-none">
+                  <div className="w-8 h-8 rounded-xl bg-[#FAE0E1] flex items-center justify-center text-[#D94B68] shrink-0">
+                    <TableWithChairsIcon className="w-4 h-4 text-[#D94B68]" />
+                  </div>
+                  <div>
+                    <p className="text-xl sm:text-2xl font-bold text-[#8F1533] leading-none">6</p>
+                    <p className="text-[11px] text-[#7A6E71] font-medium mt-1 leading-tight">Available Tables</p>
+                  </div>
                 </div>
+
+                {/* Stat 5: Occupied Tables (14) */}
+                <div className="bg-white border border-[#FAE0E1] rounded-2xl p-3.5 sm:p-4 flex items-center gap-3 shadow-2xs hover:shadow-md hover:-translate-y-0.5 transition-all duration-200 cursor-default select-none">
+                  <div className="w-8 h-8 rounded-xl bg-[#FAE0E1] flex items-center justify-center text-[#D94B68] shrink-0">
+                    <ArmchairIcon className="w-4 h-4 text-[#D94B68]" />
+                  </div>
+                  <div>
+                    <p className="text-xl sm:text-2xl font-bold text-[#8F1533] leading-none">14</p>
+                    <p className="text-[11px] text-[#7A6E71] font-medium mt-1 leading-tight">Occupied Tables</p>
+                  </div>
+                </div>
+
+                {/* Stat 6: Pending Payments (3) */}
+                <div className="bg-white border border-[#FAE0E1] rounded-2xl p-3.5 sm:p-4 flex items-center gap-3 shadow-2xs hover:shadow-md hover:-translate-y-0.5 transition-all duration-200 cursor-default select-none">
+                  <div className="w-8 h-8 rounded-xl bg-[#FAE0E1] flex items-center justify-center text-[#D94B68] shrink-0">
+                    <WalletIcon className="w-4 h-4 text-[#D94B68]" />
+                  </div>
+                  <div>
+                    <p className="text-xl sm:text-2xl font-bold text-[#8F1533] leading-none">3</p>
+                    <p className="text-[11px] text-[#7A6E71] font-medium mt-1 leading-tight">Pending Payments</p>
+                  </div>
+                </div>
+
               </div>
 
-              {/* Fast Action Buttons */}
-              <div className="flex flex-wrap gap-3">
-                <Button variant="primary" size="md" icon={QrCode} onClick={() => setActiveTab('checkin-sessions')}>
-                  Scan & Check-In Customer
-                </Button>
-                <Button variant="outline" size="md" icon={CalendarClock} onClick={() => setNewReservationModal(true)}>
-                  New Reservation
-                </Button>
-                <Button variant="secondary" size="md" icon={Clock} onClick={() => setNewWaitModal(true)}>
-                  Add to Waiting List
-                </Button>
-              </div>
-
-              {/* Today's Expected Bookings List */}
-              <div className="bg-white rounded-2xl border border-[#E8DDD8] shadow-sm p-6 space-y-4">
-                <div className="flex justify-between items-center">
-                  <h3 className="font-serif text-xl font-bold text-[#2D2528]">Today's Expected Reservations</h3>
-                  <Button variant="outline" size="sm" onClick={() => setActiveTab('reservations')}>
-                    View All ({bookings.length})
-                  </Button>
+              {/* ----------------------------------------------------
+                  2. TODAY'S RESERVATIONS TABLE CARD (IMAGE 1 EXACT DESIGN)
+                 ---------------------------------------------------- */}
+              <div className="bg-white rounded-2xl border border-[#FAE0E1] shadow-xs overflow-hidden">
+                
+                {/* Burgundy Banner Header: Today's Reservations */}
+                <div className="bg-[#AC1F3D] text-white px-5 sm:px-6 py-3 flex items-center justify-between">
+                  <div className="flex items-center gap-2.5">
+                    <Calendar className="w-5 h-5 text-white shrink-0" />
+                    <h2 className="font-hanken text-base sm:text-lg font-bold tracking-wide">
+                      Today's Reservations
+                    </h2>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setActiveTab('reservations')}
+                    className="text-xs font-semibold text-white/90 hover:text-white inline-flex items-center gap-1.5 cursor-pointer transition-colors group"
+                  >
+                    <span>View All</span>
+                    <ArrowRight className="w-3.5 h-3.5 text-white/90 transition-transform group-hover:translate-x-0.5 shrink-0" />
+                  </button>
                 </div>
 
+                {/* Table Content (Exact 12 columns matching Reservations page) */}
                 <div className="overflow-x-auto">
-                  <table className="w-full text-left text-sm">
+                  <table className="w-full text-left text-xs">
                     <thead>
-                      <tr className="border-b border-[#E8DDD8] text-[#75696B] uppercase text-xs">
-                        <th className="py-3 px-2">Booking ID</th>
-                        <th className="py-3 px-2">Guest Name</th>
-                        <th className="py-3 px-2">Party</th>
-                        <th className="py-3 px-2">Scheduled</th>
-                        <th className="py-3 px-2">Assigned Table</th>
-                        <th className="py-3 px-2">Status</th>
-                        <th className="py-3 px-2">Fast Check-In</th>
+                      <tr className="bg-[#FAE0E1]/50 border-b border-[#FAE0E1] text-[#8F1533] font-bold">
+                        <th className="py-3 px-4 whitespace-nowrap">Booking ID</th>
+                        <th className="py-3 px-4 whitespace-nowrap">Customer Name</th>
+                        <th className="py-3 px-4 whitespace-nowrap">Contact Number</th>
+                        <th className="py-3 px-4 whitespace-nowrap">Booking Date</th>
+                        <th className="py-3 px-4 whitespace-nowrap">Booking Time</th>
+                        <th className="py-3 px-4 whitespace-nowrap text-center">No. of Guests</th>
+                        <th className="py-3 px-4 whitespace-nowrap">Dining Type</th>
+                        <th className="py-3 px-4 whitespace-nowrap">Table Number</th>
+                        <th className="py-3 px-4 whitespace-nowrap">Booking Status</th>
+                        <th className="py-3 px-4 whitespace-nowrap">Payment Method</th>
+                        <th className="py-3 px-4 whitespace-nowrap">Payment Status</th>
+                        <th className="py-3 px-4 whitespace-nowrap text-center w-32 min-w-[125px]">Action</th>
                       </tr>
                     </thead>
-                    <tbody className="divide-y divide-[#E8DDD8]">
-                      {bookings.map((b) => (
-                        <tr key={b.id} className="hover:bg-[#F4EDE8]">
-                          <td className="py-3 px-2 font-mono font-bold text-[#75696B]">{b.id}</td>
-                          <td className="py-3 px-2 font-bold text-[#2D2528]">{b.customerName}</td>
-                          <td className="py-3 px-2">{b.guests}</td>
-                          <td className="py-3 px-2 text-xs">{formatDate(b.date)} at {b.time}</td>
-                          <td className="py-3 px-2 font-semibold text-[#75696B]">{b.tableNo}</td>
-                          <td className="py-3 px-2">
-                            <span className="px-2.5 py-0.5 rounded-full text-xs font-bold bg-[#21845A]/15 text-[#21845A] border border-[#21845A]/30">
-                              {b.status}
-                            </span>
-                          </td>
-                          <td className="py-3 px-2">
-                            {b.status !== 'Checked-In' ? (
-                              <Button
-                                variant="primary"
-                                size="sm"
-                                onClick={() => {
-                                  setVerifiedBooking(b);
-                                  setActiveTab('checkin-sessions');
-                                }}
-                              >
-                                Check In
-                              </Button>
-                            ) : (
-                              <span className="text-xs font-bold text-emerald-800">Seated #{b.sessionId}</span>
-                            )}
-                          </td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
-              </div>
-            </div>
-          )}
-
-          {/* ========================================================
-              2. RESERVATIONS MANAGEMENT
-             ======================================================== */}
-          {activeTab === 'reservations' && (
-            <div className="bg-white rounded-2xl border border-[#E8DDD8] shadow-sm p-6 space-y-6">
-              <div className="flex justify-between items-center">
-                <div>
-                  <h3 className="font-serif text-xl font-bold text-[#2D2528]">Reservations Master Registry</h3>
-                  <p className="text-xs text-[#75696B]">Review, create, modify bookings, and preview customer QR codes.</p>
-                </div>
-                <Button variant="primary" size="sm" icon={Plus} onClick={() => setNewReservationModal(true)}>
-                  New Reservation
-                </Button>
-              </div>
-
-              <div className="overflow-x-auto">
-                <table className="w-full text-left text-sm">
-                  <thead>
-                    <tr className="border-b border-[#E8DDD8] text-[#75696B] uppercase text-xs">
-                      <th className="py-3 px-2">ID</th>
-                      <th className="py-3 px-2">Guest Name</th>
-                      <th className="py-3 px-2">Phone</th>
-                      <th className="py-3 px-2">Date & Time</th>
-                      <th className="py-3 px-2">Party</th>
-                      <th className="py-3 px-2">Table</th>
-                      <th className="py-3 px-2">Status</th>
-                      <th className="py-3 px-2">Actions</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-[#E8DDD8]">
-                    {bookings.map((b) => (
-                      <tr key={b.id} className="hover:bg-[#F4EDE8]">
-                        <td className="py-3 px-2 font-mono font-bold text-[#75696B]">{b.id}</td>
-                        <td className="py-3 px-2 font-bold text-[#2D2528]">{b.customerName}</td>
-                        <td className="py-3 px-2 text-[#75696B]">{b.contactNumber}</td>
-                        <td className="py-3 px-2 text-xs">{formatDate(b.date)} at {b.time}</td>
-                        <td className="py-3 px-2">{b.guests}</td>
-                        <td className="py-3 px-2 font-semibold text-[#75696B]">{b.tableNo}</td>
-                        <td className="py-3 px-2">
-                          <span className="px-2.5 py-0.5 rounded-full text-xs font-bold bg-[#21845A]/15 text-[#21845A] border border-[#21845A]/30">
-                            {b.status}
-                          </span>
-                        </td>
-                        <td className="py-3 px-2">
-                          <div className="flex items-center gap-2">
-                            <button
-                              onClick={() => setViewVoucherModal(b)}
-                              className="text-xs font-bold text-[#75696B] hover:underline"
-                            >
-                              QR Voucher
-                            </button>
-                            {b.status === 'Confirmed' && (
+                    <tbody className="divide-y divide-[#FAE0E1]">
+                      {customReservations.slice(0, 5).map((item) => (
+                        <tr key={item.id} className="hover:bg-[#FAE0E1]/20 transition-colors">
+                          <td className="py-3.5 px-4 font-medium text-[#2D2528] whitespace-nowrap">{item.id}</td>
+                          <td className="py-3.5 px-4 font-medium text-[#2D2528] whitespace-nowrap">{item.customerName}</td>
+                          <td className="py-3.5 px-4 text-[#4A4545] whitespace-nowrap">{item.contactNumber}</td>
+                          <td className="py-3.5 px-4 text-[#4A4545] whitespace-nowrap">{item.date}</td>
+                          <td className="py-3.5 px-4 text-[#4A4545] whitespace-nowrap">{item.time}</td>
+                          <td className="py-3.5 px-4 text-center text-[#2D2528] font-medium whitespace-nowrap">{item.guests}</td>
+                          <td className="py-3.5 px-4 text-[#4A4545] whitespace-nowrap">{item.diningType}</td>
+                          <td className="py-3.5 px-4 font-medium text-[#2D2528] whitespace-nowrap">{item.tableNo}</td>
+                          <td className="py-3.5 px-4 whitespace-nowrap">{renderBookingStatusBadge(item.status)}</td>
+                          <td className="py-3.5 px-4 text-[#4A4545] whitespace-nowrap">{item.paymentMethod}</td>
+                          <td className="py-3.5 px-4 whitespace-nowrap">{renderPaymentStatusBadge(item.paymentStatus)}</td>
+                          <td className="py-3.5 px-4 whitespace-nowrap text-center w-32 min-w-[125px]">
+                            <div className="flex items-center justify-center">
                               <button
-                                onClick={() => cancelBooking(b.id)}
-                                className="text-xs font-bold text-red-600 hover:underline"
+                                type="button"
+                                onClick={() => {
+                                  if (item.status === '15 min late') {
+                                    setRescheduleBookingModal(item);
+                                  } else {
+                                    setViewBookingDetailsModal(item);
+                                  }
+                                }}
+                                className={`w-[104px] h-7 inline-flex items-center justify-center gap-1.5 rounded-full border text-xs font-semibold transition-all cursor-pointer shadow-2xs ${
+                                  item.status === '15 min late'
+                                    ? 'border-[#E11D48] text-[#E11D48] hover:bg-[#E11D48] hover:text-white bg-[#FDE8EC]/50'
+                                    : 'border-[#D94B68]/60 hover:border-[#AC1F3D] hover:bg-[#AC1F3D] hover:text-white text-[#AC1F3D]'
+                                }`}
                               >
-                                Cancel
+                                <span>{item.status === '15 min late' ? 'Reschedule' : 'View'}</span>
+                                <ChevronDown className="w-3 h-3 shrink-0" />
                               </button>
-                            )}
-                          </div>
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            </div>
-          )}
-
-          {/* ========================================================
-              3. WAITING LIST QUEUE
-             ======================================================== */}
-          {activeTab === 'waiting-list' && (
-            <div className="bg-white rounded-2xl border border-[#E8DDD8] shadow-sm p-6 space-y-6">
-              <div className="flex justify-between items-center">
-                <div>
-                  <h3 className="font-serif text-xl font-bold text-[#2D2528]">Walk-In Waiting Queue</h3>
-                  <p className="text-xs text-[#75696B]">Track guest waiting time, notify patrons by SMS/Call, and assign ready tables.</p>
-                </div>
-                <Button variant="primary" size="sm" icon={Plus} onClick={() => setNewWaitModal(true)}>
-                  Add Walk-In Guest
-                </Button>
-              </div>
-
-              <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-                {waitingList.map((w) => (
-                  <div key={w.id} className="p-5 rounded-2xl border border-[#E8DDD8] bg-[#F4EDE8] space-y-3">
-                    <div className="flex justify-between items-start">
-                      <div>
-                        <span className="font-mono text-xs font-bold text-[#75696B]">{w.id}</span>
-                        <h4 className="font-serif font-bold text-base text-[#2D2528] mt-0.5">{w.name}</h4>
-                      </div>
-                      <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
-                        w.status === 'Notified' ? 'bg-[#3976B8]/15 text-[#3976B8] border border-[#3976B8]/30' : 'bg-[#B7791F]/15 text-[#B7791F] border border-[#B7791F]/30'
-                      }`}>
-                        {w.status}
-                      </span>
-                    </div>
-
-                    <div className="text-xs text-[#75696B] space-y-1">
-                      <p><span className="font-bold">Party Size:</span> {w.guests}</p>
-                      <p><span className="font-bold">Contact:</span> {w.phone}</p>
-                      <p><span className="font-bold">Estimated Wait:</span> {w.waitTime}</p>
-                      <p><span className="font-bold">Queued At:</span> {w.addedAt}</p>
-                    </div>
-
-                    <div className="pt-2 border-t border-[#E8DDD8] flex gap-2">
-                      <Button
-                        variant="primary"
-                        size="sm"
-                        className="w-full"
-                        onClick={() => {
-                          updateWaitingStatus(w.id, 'Notified');
-                          alert(`Notification sent to ${w.name}'s mobile (${w.phone}): Your table is ready!`);
-                        }}
-                      >
-                        Notify Table Ready
-                      </Button>
-                    </div>
-                  </div>
-                ))}
-              </div>
-            </div>
-          )}
-
-          {/* ========================================================
-              4. CUSTOMER DIRECTORY
-             ======================================================== */}
-          {activeTab === 'customers' && (
-            <div className="bg-white rounded-2xl border border-[#E8DDD8] shadow-sm p-6 space-y-6">
-              <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
-                <div>
-                  <h3 className="font-serif text-xl font-bold text-[#2D2528]">Patron & Guest Directory</h3>
-                  <p className="text-xs text-[#75696B]">Search guest history, lifetime reservations, and dining preferences.</p>
-                </div>
-                <div className="relative w-64">
-                  <Search className="w-4 h-4 text-[#75696B] absolute left-3 top-1/2 -translate-y-1/2" />
-                  <input
-                    type="text"
-                    placeholder="Search by name or phone..."
-                    value={guestSearch}
-                    onChange={e => setGuestSearch(e.target.value)}
-                    className="w-full text-xs pl-9 pr-3 py-2 rounded-lg border border-[#E8DDD8] bg-[#F4EDE8]"
-                  />
-                </div>
-              </div>
-
-              <div className="overflow-x-auto">
-                <table className="w-full text-left text-sm">
-                  <thead>
-                    <tr className="border-b border-[#E8DDD8] text-[#75696B] uppercase text-xs">
-                      <th className="py-3 px-2">Guest Name</th>
-                      <th className="py-3 px-2">Phone</th>
-                      <th className="py-3 px-2">Privilege Tier</th>
-                      <th className="py-3 px-2">Total Visits</th>
-                      <th className="py-3 px-2">Last Visit</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-[#E8DDD8]">
-                    {[
-                      { name: "Sophia Montgomery", phone: "+1 (555) 392-8819", tier: "Black Gold Connoisseur", visits: 18, last: "Today (Session #000001)" },
-                      { name: "Lord Alistair Sterling", phone: "+1 (555) 890-1122", tier: "Platinum Member", visits: 12, last: "Today (Session #000002)" },
-                      { name: "Victoria Kensington", phone: "+1 (555) 442-9901", tier: "Gold Member", visits: 9, last: "Today (Session #000003)" },
-                      { name: "Dr. Jonathan Crane", phone: "+1 (555) 123-9988", tier: "Gold Member", visits: 5, last: "Nov 08, 2026" },
-                    ].map((g, i) => (
-                      <tr key={i} className="hover:bg-[#F4EDE8]">
-                        <td className="py-3 px-2 font-bold text-[#2D2528]">{g.name}</td>
-                        <td className="py-3 px-2 text-[#75696B]">{g.phone}</td>
-                        <td className="py-3 px-2 font-semibold text-[#75696B]">{g.tier}</td>
-                        <td className="py-3 px-2 font-mono font-bold">{g.visits} visits</td>
-                        <td className="py-3 px-2 text-xs text-[#75696B]">{g.last}</td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            </div>
-          )}
-
-          {/* ========================================================
-              5. QR CHECK-IN & 6-DIGIT TABLE SESSIONS
-             ======================================================== */}
-          {activeTab === 'checkin-sessions' && (
-            <div className="space-y-8">
-              {/* QR Scanner / Input Box */}
-              <div className="bg-white rounded-2xl border border-[#E8DDD8] shadow-sm p-6 space-y-6">
-                <div>
-                  <h3 className="font-serif text-xl font-bold text-[#2D2528]">Scan or Enter Booking QR Code</h3>
-                  <p className="text-xs text-[#75696B]">
-                    Verify arrival, assign physical table, and generate the daily six-digit Table Session ID (000001, 000002...).
-                  </p>
-                </div>
-
-                <form onSubmit={handleVerifyQR} className="flex flex-col sm:flex-row gap-3 max-w-xl">
-                  <div className="relative flex-1">
-                    <QrCode className="w-5 h-5 text-[#75696B] absolute left-3 top-1/2 -translate-y-1/2" />
-                    <input
-                      type="text"
-                      placeholder="e.g. BK-90214 or BK-90214-QR-SOPHIA"
-                      value={qrInputCode}
-                      onChange={e => setQrInputCode(e.target.value)}
-                      className="w-full text-sm pl-11 pr-4 py-3 rounded-xl border border-[#E8DDD8] bg-[#F4EDE8] focus:ring-2 focus:ring-[#B66A79]"
-                      required
-                    />
-                  </div>
-                  <Button type="submit" variant="primary" size="md">
-                    Verify QR Code
-                  </Button>
-                </form>
-
-                {/* Verified Details Card & Table Allocation */}
-                {verifiedBooking && (
-                  <div className="p-6 rounded-2xl bg-[#F4EDE8] border border-[#E8DDD8] space-y-4 max-w-xl animate-fadeIn">
-                    <div className="flex justify-between items-center">
-                      <span className="font-mono text-xs font-bold text-[#75696B] bg-white px-2 py-1 rounded">
-                        {verifiedBooking.id}
-                      </span>
-                      <span className="px-2.5 py-0.5 rounded-full text-xs font-bold bg-[#21845A]/15 text-[#21845A] border border-[#21845A]/30">
-                        {verifiedBooking.status}
-                      </span>
-                    </div>
-
-                    <div className="text-xs text-[#2D2528] space-y-1">
-                      <p><span className="font-bold">Guest:</span> {verifiedBooking.customerName}</p>
-                      <p><span className="font-bold">Contact:</span> {verifiedBooking.contactNumber}</p>
-                      <p><span className="font-bold">Party Size:</span> {verifiedBooking.guests}</p>
-                      <p><span className="font-bold">Advance Deposit Paid:</span> {formatCurrency(verifiedBooking.advancePaid || 50)}</p>
-                    </div>
-
-                    {/* Table Assignment Selector */}
-                    <div className="space-y-1.5 pt-2 border-t border-[#E8DDD8]">
-                      <label className="text-xs font-bold uppercase text-[#75696B]">Assign Physical Table</label>
-                      <select
-                        value={selectedTableNumber}
-                        onChange={e => setSelectedTableNumber(parseInt(e.target.value))}
-                        className="w-full text-xs p-2.5 rounded-lg border border-[#E8DDD8] bg-white"
-                      >
-                        {tables.map(t => (
-                          <option key={t.id} value={t.number}>
-                            Table {t.number} ({t.capacity}p - {t.section}) - Status: {t.status}
-                          </option>
-                        ))}
-                      </select>
-                    </div>
-
-                    <Button
-                      variant="gold"
-                      size="lg"
-                      className="w-full mt-2"
-                      onClick={() => handlePerformCheckIn(verifiedBooking)}
-                    >
-                      Complete Check-In & Generate Session ID
-                    </Button>
-                  </div>
-                )}
-              </div>
-
-              {/* Active Sessions List */}
-              <div className="bg-white rounded-2xl border border-[#E8DDD8] shadow-sm p-6 space-y-4">
-                <div className="flex justify-between items-center">
-                  <h3 className="font-serif text-xl font-bold text-[#2D2528]">Active Table Sessions & Fast Checkout</h3>
-                  <p className="text-xs text-[#75696B]">Daily 6-digit session codes synced across all portals.</p>
-                </div>
-
-                <div className="overflow-x-auto">
-                  <table className="w-full text-left text-sm">
-                    <thead>
-                      <tr className="border-b border-[#E8DDD8] text-[#75696B] uppercase text-xs">
-                        <th className="py-3 px-2">Session ID</th>
-                        <th className="py-3 px-2">Table</th>
-                        <th className="py-3 px-2">Guest</th>
-                        <th className="py-3 px-2">Check-In</th>
-                        <th className="py-3 px-2">Net Bill</th>
-                        <th className="py-3 px-2">Payment</th>
-                        <th className="py-3 px-2">Actions</th>
-                      </tr>
-                    </thead>
-                    <tbody className="divide-y divide-[#E8DDD8]">
-                      {sessions.map((s) => (
-                        <tr key={s.sessionId} className="hover:bg-[#F4EDE8]">
-                          <td className="py-3 px-2 font-mono font-bold text-[#75696B]">#{s.sessionId}</td>
-                          <td className="py-3 px-2 font-bold text-[#2D2528]">Table {s.tableNumber}</td>
-                          <td className="py-3 px-2">{s.guestName}</td>
-                          <td className="py-3 px-2 text-xs">{s.checkInTime}</td>
-                          <td className="py-3 px-2 font-mono font-bold">{formatCurrency(s.total)}</td>
-                          <td className="py-3 px-2">
-                            <span className={`px-2 py-0.5 rounded-full text-xs font-bold ${
-                              s.paymentStatus === 'Paid' ? 'bg-[#21845A]/15 text-[#21845A] border border-[#21845A]/30' : 'bg-[#B7791F]/15 text-[#B7791F] border border-[#B7791F]/30'
-                            }`}>
-                              {s.paymentStatus}
-                            </span>
-                          </td>
-                          <td className="py-3 px-2">
-                            <div className="flex items-center gap-2">
-                              {s.paymentStatus !== 'Paid' ? (
-                                <button
-                                  onClick={() => settleSessionPayment(s.sessionId, 'Card')}
-                                  className="text-xs font-bold text-[#75696B] hover:underline"
-                                >
-                                  Settle Bill
-                                </button>
-                              ) : (
-                                <button
-                                  onClick={() => completeSessionAndCleanTable(s.sessionId)}
-                                  className="text-xs font-bold text-purple-700 hover:underline"
-                                >
-                                  Check Out & Clean Table
-                                </button>
-                              )}
                             </div>
                           </td>
                         </tr>
@@ -616,226 +1402,1285 @@ export const ReceptionistPortal = () => {
                   </table>
                 </div>
               </div>
-            </div>
-          )}
 
-          {/* ========================================================
-              6. PAYMENT STATUS
-             ======================================================== */}
-          {activeTab === 'payments' && (
-            <div className="bg-white rounded-2xl border border-[#E8DDD8] shadow-sm p-6 space-y-6">
-              <div>
-                <h3 className="font-serif text-xl font-bold text-[#2D2528]">Billing & Advance Payment Audits</h3>
-                <p className="text-xs text-[#75696B]">Reconcile deposit advances and view session settlement receipts.</p>
-              </div>
+              {/* ----------------------------------------------------
+                  3. BOTTOM SECTION: TABLE AVAILABILITY (LEFT, ~60%) + UPCOMING ARRIVALS (RIGHT, ~40%)
+                 ---------------------------------------------------- */}
+              <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-stretch">
+                
+                {/* Left Card: Table Availability (col-span-7) */}
+                <div className="lg:col-span-7 bg-white rounded-2xl border border-[#FAE0E1] shadow-xs overflow-hidden flex flex-col justify-between">
+                  <div>
+                    {/* Burgundy Header Banner */}
+                    <div className="bg-[#AC1F3D] text-white px-5 py-2.5 flex items-center gap-2.5">
+                      <HeaderTableIcon className="w-4 h-4 text-white shrink-0" />
+                      <h3 className="font-hanken text-base font-bold tracking-wide">
+                        Table Availability
+                      </h3>
+                    </div>
 
-              <div className="overflow-x-auto">
-                <table className="w-full text-left text-sm">
-                  <thead>
-                    <tr className="border-b border-[#E8DDD8] text-[#75696B] uppercase text-xs">
-                      <th className="py-3 px-2">Session</th>
-                      <th className="py-3 px-2">Guest</th>
-                      <th className="py-3 px-2">Table</th>
-                      <th className="py-3 px-2">Advance Offset</th>
-                      <th className="py-3 px-2">Amount Due</th>
-                      <th className="py-3 px-2">Payment Status</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-[#E8DDD8]">
-                    {sessions.map((s) => (
-                      <tr key={s.sessionId} className="hover:bg-[#F4EDE8]">
-                        <td className="py-3 px-2 font-mono font-bold text-[#75696B]">#{s.sessionId}</td>
-                        <td className="py-3 px-2 font-bold">{s.guestName}</td>
-                        <td className="py-3 px-2">Table {s.tableNumber}</td>
-                        <td className="py-3 px-2 font-mono text-emerald-700">-{formatCurrency(s.advancePayment)}</td>
-                        <td className="py-3 px-2 font-mono font-bold">{formatCurrency(s.total)}</td>
-                        <td className="py-3 px-2">
-                          <span className={`px-2.5 py-0.5 rounded-full text-xs font-bold ${
-                            s.paymentStatus === 'Paid' ? 'bg-[#21845A]/15 text-[#21845A] border border-[#21845A]/30' : 'bg-[#B7791F]/15 text-[#B7791F] border border-[#B7791F]/30'
-                          }`}>
-                            {s.paymentStatus}
-                          </span>
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            </div>
-          )}
+                    {/* 5 Columns with Pastel Circle Badges and Vertical Dividers */}
+                    <div className="grid grid-cols-5 divide-x divide-[#FAE0E1] py-5 sm:py-6 px-1 sm:px-2 bg-white">
+                      
+                      {/* 1. Total Tables */}
+                      <div className="flex flex-col items-center justify-center text-center px-1 sm:px-2">
+                        <div className="w-12 h-12 rounded-full bg-[#F0EDEC] flex items-center justify-center mx-auto mb-2">
+                          <CircleTableIcon color="#4A4545" className="w-5 h-5 shrink-0" />
+                        </div>
+                        <p className="text-[11px] sm:text-xs font-semibold text-[#4A3E3D] leading-tight">Total Tables</p>
+                        <p className="font-hanken text-2xl sm:text-3xl font-bold text-[#8F1533] mt-1.5 leading-none">20</p>
+                      </div>
 
-          {/* ========================================================
-              7. ORDERS OVERVIEW
-             ======================================================== */}
-          {activeTab === 'orders-view' && (
-            <div className="bg-white rounded-2xl border border-[#E8DDD8] shadow-sm p-6 space-y-6">
-              <div>
-                <h3 className="font-serif text-xl font-bold text-[#2D2528]">Table-Wise & Session-Wise Orders</h3>
-                <p className="text-xs text-[#75696B]">Track dining orders dispatched to the kitchen per table session.</p>
-              </div>
+                      {/* 2. Available Tables */}
+                      <div className="flex flex-col items-center justify-center text-center px-1 sm:px-2">
+                        <div className="w-12 h-12 rounded-full bg-[#E8F5EE] flex items-center justify-center mx-auto mb-2">
+                          <CircleChairIcon color="#16A34A" className="w-5 h-5 shrink-0" />
+                        </div>
+                        <p className="text-[11px] sm:text-xs font-semibold text-[#4A3E3D] leading-tight">Available Tables</p>
+                        <p className="font-hanken text-2xl sm:text-3xl font-bold text-[#166534] mt-1.5 leading-none">6</p>
+                      </div>
 
-              <div className="overflow-x-auto">
-                <table className="w-full text-left text-sm">
-                  <thead>
-                    <tr className="border-b border-[#E8DDD8] text-[#75696B] uppercase text-xs">
-                      <th className="py-3 px-2">Order ID</th>
-                      <th className="py-3 px-2">Session ID</th>
-                      <th className="py-3 px-2">Table</th>
-                      <th className="py-3 px-2">Dishes</th>
-                      <th className="py-3 px-2">Status</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-[#E8DDD8]">
-                    {orders.map((ord) => (
-                      <tr key={ord.id} className="hover:bg-[#F4EDE8]">
-                        <td className="py-3 px-2 font-mono font-bold text-[#75696B]">{ord.id}</td>
-                        <td className="py-3 px-2 font-mono font-bold">#{ord.sessionId}</td>
-                        <td className="py-3 px-2 font-bold">Table {ord.tableNumber}</td>
-                        <td className="py-3 px-2 text-xs">
-                          {ord.items.map(it => `${it.qty}x ${it.name}`).join(', ')}
-                        </td>
-                        <td className="py-3 px-2">
-                          <span className="px-2.5 py-0.5 rounded-full text-xs font-bold bg-[#F4EDE8] text-[#75696B]">
-                            {ord.status}
-                          </span>
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            </div>
-          )}
+                      {/* 3. Reserved Tables */}
+                      <div className="flex flex-col items-center justify-center text-center px-1 sm:px-2">
+                        <div className="w-12 h-12 rounded-full bg-[#FEF0E4] flex items-center justify-center mx-auto mb-2">
+                          <CircleChairIcon color="#EA580C" className="w-5 h-5 shrink-0" />
+                        </div>
+                        <p className="text-[11px] sm:text-xs font-semibold text-[#4A3E3D] leading-tight">Reserved Tables</p>
+                        <p className="font-hanken text-2xl sm:text-3xl font-bold text-[#8F1533] mt-1.5 leading-none">5</p>
+                      </div>
 
-          {/* ========================================================
-              8. CANCELLATIONS
-             ======================================================== */}
-          {activeTab === 'cancellations' && (
-            <div className="bg-white rounded-2xl border border-[#E8DDD8] shadow-sm p-6 space-y-6">
-              <div>
-                <h3 className="font-serif text-xl font-bold text-[#2D2528]">Cancellation & Refund Requests</h3>
-                <p className="text-xs text-[#75696B]">Process customer cancellations according to restaurant reservation policies.</p>
-              </div>
+                      {/* 4. Occupied Tables */}
+                      <div className="flex flex-col items-center justify-center text-center px-1 sm:px-2">
+                        <div className="w-12 h-12 rounded-full bg-[#FDE8EC] flex items-center justify-center mx-auto mb-2">
+                          <CircleChairIcon color="#E11D48" className="w-5 h-5 shrink-0" />
+                        </div>
+                        <p className="text-[11px] sm:text-xs font-semibold text-[#4A3E3D] leading-tight">Occupied Tables</p>
+                        <p className="font-hanken text-2xl sm:text-3xl font-bold text-[#8F1533] mt-1.5 leading-none">14</p>
+                      </div>
 
-              <div className="overflow-x-auto">
-                <table className="w-full text-left text-sm">
-                  <thead>
-                    <tr className="border-b border-[#E8DDD8] text-[#75696B] uppercase text-xs">
-                      <th className="py-3 px-2">Booking ID</th>
-                      <th className="py-3 px-2">Guest Name</th>
-                      <th className="py-3 px-2">Reason</th>
-                      <th className="py-3 px-2">Advance Deposit</th>
-                      <th className="py-3 px-2">Refund Status</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-[#E8DDD8]">
-                    {bookings.filter(b => b.status === 'Cancelled').map((b) => (
-                      <tr key={b.id} className="hover:bg-[#F4EDE8]">
-                        <td className="py-3 px-2 font-mono font-bold text-red-700">{b.id}</td>
-                        <td className="py-3 px-2 font-bold">{b.customerName}</td>
-                        <td className="py-3 px-2 text-xs italic">{b.cancelReason || 'Customer requested cancellation'}</td>
-                        <td className="py-3 px-2 font-mono text-emerald-800">{formatCurrency(b.advancePaid || 50)}</td>
-                        <td className="py-3 px-2">
-                          <span className="px-2.5 py-0.5 rounded-full text-xs font-bold bg-[#873C50]/15 text-[#75696B] border border-[#873C50]/30">
-                            Refund Approved
-                          </span>
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            </div>
-          )}
+                      {/* 5. Cleaning Tables */}
+                      <div className="flex flex-col items-center justify-center text-center px-1 sm:px-2">
+                        <div className="w-12 h-12 rounded-full bg-[#F3EBFD] flex items-center justify-center mx-auto mb-2">
+                          <CircleSprayIcon color="#9333EA" className="w-5 h-5 shrink-0" />
+                        </div>
+                        <p className="text-[11px] sm:text-xs font-semibold text-[#4A3E3D] leading-tight">Cleaning Tables</p>
+                        <p className="font-hanken text-2xl sm:text-3xl font-bold text-[#8F1533] mt-1.5 leading-none">1</p>
+                      </div>
 
-          {/* ========================================================
-              9. FEEDBACK & COMPLAINTS
-             ======================================================== */}
-          {activeTab === 'complaints' && (
-            <div className="bg-white rounded-2xl border border-[#E8DDD8] shadow-sm p-6 space-y-6">
-              <div className="flex justify-between items-center">
-                <div>
-                  <h3 className="font-serif text-xl font-bold text-[#2D2528]">Register Guest Feedback / Complaints</h3>
-                  <p className="text-xs text-[#75696B]">Log front-desk guest concerns and forward directly to Floor Manager.</p>
+                    </div>
+                  </div>
                 </div>
-                <Button variant="primary" size="sm" icon={Plus} onClick={() => setComplaintModal(true)}>
-                  Log Front-Desk Complaint
-                </Button>
-              </div>
 
-              <div className="space-y-4">
-                {complaints.map((c) => (
-                  <div key={c.id} className="p-4 rounded-xl border border-[#E8DDD8] bg-[#F4EDE8] space-y-1">
-                    <div className="flex justify-between items-center">
-                      <span className="font-bold text-sm text-[#2D2528]">{c.guest} ({c.table})</span>
-                      <span className="text-[10px] font-bold px-2 py-0.5 bg-[#21845A]/15 text-[#21845A] border border-[#21845A]/30 rounded-full">
-                        {c.status}
-                      </span>
-                    </div>
-                    <p className="text-xs text-[#75696B] italic">"{c.issue}"</p>
-                    {c.resolution && <p className="text-xs text-emerald-700 font-semibold">Resolution: {c.resolution}</p>}
-                  </div>
-                ))}
-              </div>
-            </div>
-          )}
-
-          {/* ========================================================
-              10. NOTIFICATIONS
-             ======================================================== */}
-          {activeTab === 'notifications' && (
-            <div className="bg-white rounded-2xl border border-[#E8DDD8] shadow-sm p-6 space-y-4">
-              <h3 className="font-serif text-xl font-bold text-[#2D2528]">Live Operational Alerts</h3>
-              <div className="space-y-3">
-                {notifications.map((n) => (
-                  <div key={n.id} className={`p-4 rounded-xl border flex items-center justify-between ${
-                    n.unread ? 'bg-[#F4EDE8] border-[#873C50]' : 'bg-[#F4EDE8] border-[#E8DDD8]'
-                  }`}>
-                    <div>
-                      <p className="font-bold text-sm text-[#2D2528]">{n.title}</p>
-                      <p className="text-xs text-[#75696B] mt-0.5">{n.message}</p>
-                      <p className="text-[10px] text-[#75696B] mt-1">{n.time}</p>
-                    </div>
-                    {n.unread && (
+                {/* Right Card: Upcoming Arrivals (col-span-5) */}
+                <div className="lg:col-span-5 bg-white rounded-2xl border border-[#FAE0E1] shadow-xs overflow-hidden flex flex-col justify-between">
+                  <div>
+                    {/* Burgundy Header Banner */}
+                    <div className="bg-[#AC1F3D] text-white px-5 py-2.5 flex items-center justify-between">
+                      <div className="flex items-center gap-2">
+                        <Clock className="w-4 h-4 text-white shrink-0" />
+                        <h3 className="font-hanken text-base font-bold tracking-wide">
+                          Upcoming Arrivals
+                        </h3>
+                      </div>
                       <button
-                        onClick={() => markNotificationRead(n.id)}
-                        className="text-xs font-bold text-[#75696B] hover:underline"
+                        type="button"
+                        onClick={() => setActiveTab('reservations')}
+                        className="text-xs font-semibold text-white/90 hover:text-white inline-flex items-center gap-1.5 cursor-pointer transition-colors group"
                       >
-                        Mark Read
+                        <span>View All</span>
+                        <ArrowRight className="w-3.5 h-3.5 text-white/90 transition-transform group-hover:translate-x-0.5 shrink-0" />
                       </button>
-                    )}
+                    </div>
+
+                    {/* Table (Exact 4 Columns matching Reference: Customer Name, Booking Time, Guests, Status) */}
+                    <div className="overflow-x-auto">
+                      <table className="w-full text-left text-xs sm:text-[13px]">
+                        <thead>
+                          <tr className="bg-[#FAE0E1]/50 border-b border-[#FAE0E1] text-[#8F1533] font-bold">
+                            <th className="py-2.5 px-4 font-bold">Customer Name</th>
+                            <th className="py-2.5 px-3 font-bold text-center">Booking Time</th>
+                            <th className="py-2.5 px-3 font-bold text-center">Guests</th>
+                            <th className="py-2.5 px-3 font-bold text-center">Status</th>
+                          </tr>
+                        </thead>
+                        <tbody className="divide-y divide-[#FAE0E1]">
+                          {upcomingArrivalsList.map((item, idx) => (
+                            <tr key={idx} className="hover:bg-[#FAE0E1]/20 transition-colors">
+                              <td className="py-2.5 px-4 font-semibold text-[#2D2528]">{item.name}</td>
+                              <td className="py-2.5 px-3 text-center font-medium text-[#2D2528]">{item.time}</td>
+                              <td className="py-2.5 px-3 text-center font-bold text-[#2D2528]">{item.guests}</td>
+                              <td className="py-2.5 px-3 text-center">
+                                <span className="inline-flex items-center gap-1.5 px-3 py-0.5 rounded-full text-xs font-semibold bg-[#EDF7F1] text-[#1E7E4E] border border-[#C6EAD4]">
+                                  <span className="w-1.5 h-1.5 rounded-full bg-[#1E7E4E]"></span>
+                                  On Time
+                                </span>
+                              </td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
                   </div>
-                ))}
+                </div>
+
               </div>
+
             </div>
           )}
 
           {/* ========================================================
-              11. MY PROFILE
+              TAB: RESERVATIONS (EXACT MATCH TO REFERENCE IMAGE 1)
+             ======================================================== */}
+          {activeTab === 'reservations' && (
+            <div className="space-y-5 animate-in fade-in duration-200">
+              
+              {/* ----------------------------------------------------
+                  ROW 1: 4 LARGE KPI METRIC CARDS
+                 ---------------------------------------------------- */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5 sm:gap-4 w-full min-w-0">
+                
+                {/* 1. Total Reservations (125) */}
+                <div className="bg-white rounded-2xl border border-[#FAE0E1] p-3.5 sm:p-4 flex items-center gap-3 shadow-2xs hover:shadow-md hover:-translate-y-0.5 transition-all duration-200 cursor-default select-none min-w-0">
+                  <div className="w-8 h-8 rounded-full bg-[#8F1533] text-white flex items-center justify-center shrink-0 shadow-xs">
+                    <Calendar className="w-4 h-4 text-white" />
+                  </div>
+                  <div className="min-w-0">
+                    <p className="text-xs font-semibold text-[#5A5052] truncate">Total Reservations</p>
+                    <p className="text-2xl sm:text-3xl font-bold text-[#8F1533] tracking-tight mt-0.5">125</p>
+                  </div>
+                </div>
+
+                {/* 2. Today's Reservations (28) */}
+                <div className="bg-white rounded-2xl border border-[#FAE0E1] p-3.5 sm:p-4 flex items-center gap-3 shadow-2xs hover:shadow-md hover:-translate-y-0.5 transition-all duration-200 cursor-default select-none min-w-0">
+                  <div className="w-8 h-8 rounded-full bg-[#8F1533] text-white flex items-center justify-center shrink-0 shadow-xs">
+                    <CheckCircle2 className="w-4 h-4 text-white" />
+                  </div>
+                  <div className="min-w-0">
+                    <p className="text-xs font-semibold text-[#5A5052] truncate">Today's Reservations</p>
+                    <p className="text-2xl sm:text-3xl font-bold text-[#8F1533] tracking-tight mt-0.5">28</p>
+                  </div>
+                </div>
+
+                {/* 3. Upcoming Reservations (45) */}
+                <div className="bg-white rounded-2xl border border-[#FAE0E1] p-3.5 sm:p-4 flex items-center gap-3 shadow-2xs hover:shadow-md hover:-translate-y-0.5 transition-all duration-200 cursor-default select-none min-w-0">
+                  <div className="w-8 h-8 rounded-full bg-[#8F1533] text-white flex items-center justify-center shrink-0 shadow-xs">
+                    <Clock className="w-4 h-4 text-white" />
+                  </div>
+                  <div className="min-w-0">
+                    <p className="text-xs font-semibold text-[#5A5052] truncate">Upcoming Reservations</p>
+                    <p className="text-2xl sm:text-3xl font-bold text-[#8F1533] tracking-tight mt-0.5">45</p>
+                  </div>
+                </div>
+
+                {/* 4. Completed Reservations (72) - Light green icon circle */}
+                <div className="bg-white rounded-2xl border border-[#FAE0E1] p-3.5 sm:p-4 flex items-center gap-3 shadow-2xs hover:shadow-md hover:-translate-y-0.5 transition-all duration-200 cursor-default select-none min-w-0">
+                  <div className="w-8 h-8 rounded-full bg-[#D1F2D9] text-[#16A34A] flex items-center justify-center shrink-0 shadow-xs">
+                    <CheckCircle2 className="w-4 h-4 text-[#16A34A]" />
+                  </div>
+                  <div className="min-w-0">
+                    <p className="text-xs font-semibold text-[#5A5052] truncate">Completed Reservations</p>
+                    <p className="text-2xl sm:text-3xl font-bold text-[#8F1533] tracking-tight mt-0.5">72</p>
+                  </div>
+                </div>
+
+              </div>
+
+              {/* ----------------------------------------------------
+                  ROW 2: STATUS FILTER PILLS (EXACT MATCH TO REFERENCE IMAGE 5)
+                 ---------------------------------------------------- */}
+              <div className="flex items-center gap-2.5 overflow-x-auto pb-1 scrollbar-none w-full min-w-0">
+                {[
+                  { id: 'All', label: 'All Reservations' },
+                  { id: 'Confirmed', label: 'Confirmed' },
+                  { id: 'Pending', label: 'Pending' },
+                  { id: 'Checked-in', label: 'Checked-in' },
+                  { id: 'Cancelled', label: 'Cancelled' }
+                ].map((item) => {
+                  const isActive = reservationFilter === item.id;
+                  return (
+                    <button
+                      key={item.id}
+                      type="button"
+                      onClick={() => {
+                        setReservationFilter(item.id);
+                        setReservationsPage(1);
+                      }}
+                      className={`px-5 py-2 rounded-full text-xs font-semibold whitespace-nowrap transition-all cursor-pointer ${
+                        isActive
+                          ? 'bg-[#541525] text-white shadow-xs'
+                          : 'bg-white border border-[#EBE3DE] text-[#635558] hover:bg-[#FAF6F2] hover:text-[#541525]'
+                      }`}
+                    >
+                      {item.label}
+                    </button>
+                  );
+                })}
+              </div>
+
+              {/* ----------------------------------------------------
+                  TABLE SECTION: ALL RESERVATIONS
+                 ---------------------------------------------------- */}
+              <div className="bg-white rounded-2xl border border-[#FAE0E1] shadow-xs w-full min-w-0 relative">
+                
+                {/* TOP HEADER BAR: SOLID DEEP BURGUNDY / MAROON */}
+                <div className="bg-[#AC1F3D] rounded-t-2xl px-5 sm:px-6 py-3.5 flex flex-col md:flex-row justify-between items-center gap-3 relative z-20">
+                  <div className="flex items-center gap-2.5 text-white self-start md:self-auto">
+                    <Calendar className="w-5 h-5 text-white" />
+                    <h3 className="font-hanken text-lg font-bold text-white tracking-wide">All Reservations</h3>
+                  </div>
+
+                  <div className="flex items-center gap-3 w-full md:w-auto justify-end">
+                    {/* Search Input */}
+                    <div className="relative flex-1 md:w-80">
+                      <Search className="w-4 h-4 text-[#7A6E71] absolute left-3.5 top-1/2 -translate-y-1/2" />
+                      <input
+                        type="text"
+                        placeholder="Search by Customer Name or Booking ID"
+                        value={reservationSearch}
+                        onChange={(e) => setReservationSearch(e.target.value)}
+                        className="w-full bg-white text-[#2D2528] rounded-full pl-9 pr-4 py-2 text-xs border-0 placeholder-[#8C8285] focus:outline-none focus:ring-2 focus:ring-[#D94B68] shadow-inner"
+                      />
+                    </div>
+
+                    {/* Filter Button & Dropdown */}
+                    <div className="relative" ref={filterRef}>
+                      <button
+                        type="button"
+                        onClick={() => setReservationFilterOpen(!reservationFilterOpen)}
+                        className="rounded-full border border-white/30 bg-transparent hover:bg-white/10 text-white text-xs font-medium px-4 py-2 flex items-center gap-1.5 transition-colors cursor-pointer select-none"
+                      >
+                        <Filter className="w-3.5 h-3.5 text-white" />
+                        <span>{reservationFilter === 'All' ? 'Filter' : reservationFilter}</span>
+                        <ChevronDown className="w-3.5 h-3.5 text-white" />
+                      </button>
+
+                      {reservationFilterOpen && (
+                        <div className="absolute right-0 mt-2 w-48 bg-white rounded-2xl border border-[#FAE0E1] shadow-2xl py-1.5 z-50 text-xs animate-in fade-in zoom-in-95 duration-150">
+                          {['All', 'Confirmed', 'Pending', 'Checked-in', 'Completed', 'Cancelled'].map((status) => (
+                            <button
+                              key={status}
+                              type="button"
+                              onClick={() => {
+                                setReservationFilter(status);
+                                setReservationFilterOpen(false);
+                              }}
+                              className={`w-full px-3.5 py-2 text-left flex items-center justify-between hover:bg-[#FAE0E1]/30 hover:text-[#8F1533] font-medium transition-colors ${
+                                reservationFilter === status ? 'text-[#8F1533] font-bold bg-[#FAE0E1]/30' : 'text-[#2D2528]'
+                              }`}
+                            >
+                              <span>{status === 'All' ? 'All Statuses' : status}</span>
+                              {reservationFilter === status && <Check className="w-3.5 h-3.5 text-[#8F1533]" />}
+                            </button>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+                  </div>
+                </div>
+
+                {/* TABLE OF RESERVATIONS (EXACT 12 COLUMNS FROM IMAGE 1) */}
+                <div className="overflow-x-auto rounded-b-2xl min-h-[300px]">
+                  <table className="w-full text-left border-collapse text-xs">
+                    <thead>
+                      <tr className="bg-[#FAE0E1]/50 border-b border-[#FAE0E1] text-[#8F1533] font-bold">
+                        <th className="py-3 px-4 whitespace-nowrap">Booking ID</th>
+                        <th className="py-3 px-4 whitespace-nowrap">Customer Name</th>
+                        <th className="py-3 px-4 whitespace-nowrap">Contact Number</th>
+                        <th className="py-3 px-4 whitespace-nowrap">Booking Date</th>
+                        <th className="py-3 px-4 whitespace-nowrap">Booking Time</th>
+                        <th className="py-3 px-4 whitespace-nowrap text-center">No. of Guests</th>
+                        <th className="py-3 px-4 whitespace-nowrap">Dining Type</th>
+                        <th className="py-3 px-4 whitespace-nowrap">Table Number</th>
+                        <th className="py-3 px-4 whitespace-nowrap">Booking Status</th>
+                        <th className="py-3 px-4 whitespace-nowrap">Payment Method</th>
+                        <th className="py-3 px-4 whitespace-nowrap">Payment Status</th>
+                        <th className="py-3 px-4 whitespace-nowrap text-center">Action</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-[#FAE0E1]">
+                      {filteredReservations.length === 0 ? (
+                        <tr>
+                          <td colSpan="12" className="py-16 text-center text-[#7A6E71] font-medium text-xs">
+                            No reservations found for "{reservationFilter}".
+                          </td>
+                        </tr>
+                      ) : (
+                        paginatedReservations.map((item) => (
+                        <tr key={item.id} className="hover:bg-[#FAE0E1]/20 transition-colors">
+                          <td className="py-3.5 px-4 font-medium text-[#2D2528] whitespace-nowrap">{item.id}</td>
+                          <td className="py-3.5 px-4 font-medium text-[#2D2528] whitespace-nowrap">{item.customerName}</td>
+                          <td className="py-3.5 px-4 text-[#4A4545] whitespace-nowrap">{item.contactNumber}</td>
+                          <td className="py-3.5 px-4 text-[#4A4545] whitespace-nowrap">{item.date}</td>
+                          <td className="py-3.5 px-4 text-[#4A4545] whitespace-nowrap">{item.time}</td>
+                          <td className="py-3.5 px-4 text-center text-[#2D2528] font-medium whitespace-nowrap">{item.guests}</td>
+                          <td className="py-3.5 px-4 text-[#4A4545] whitespace-nowrap">{item.diningType}</td>
+                          <td className="py-3.5 px-4 font-medium text-[#2D2528] whitespace-nowrap">{item.tableNo}</td>
+                          <td className="py-3.5 px-4 whitespace-nowrap">{renderBookingStatusBadge(item.status)}</td>
+                          <td className="py-3.5 px-4 text-[#4A4545] whitespace-nowrap">{item.paymentMethod}</td>
+                          <td className="py-3.5 px-4 whitespace-nowrap">{renderPaymentStatusBadge(item.paymentStatus)}</td>
+                          <td className="py-3.5 px-4 whitespace-nowrap text-center w-32 min-w-[125px]">
+                            <div className="flex items-center justify-center">
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  if (item.status === '15 min late') {
+                                    setRescheduleBookingModal(item);
+                                  } else {
+                                    setViewBookingDetailsModal(item);
+                                  }
+                                }}
+                                className={`w-[104px] h-7 inline-flex items-center justify-center gap-1.5 rounded-full border text-xs font-semibold transition-all cursor-pointer shadow-2xs ${
+                                  item.status === '15 min late'
+                                    ? 'border-[#E11D48] text-[#E11D48] hover:bg-[#E11D48] hover:text-white bg-[#FDE8EC]/50'
+                                    : 'border-[#D94B68]/60 hover:border-[#AC1F3D] hover:bg-[#AC1F3D] hover:text-white text-[#AC1F3D]'
+                                }`}
+                              >
+                                <span>{item.status === '15 min late' ? 'Reschedule' : 'View'}</span>
+                                <ChevronDown className="w-3 h-3 shrink-0" />
+                              </button>
+                            </div>
+                          </td>
+                        </tr>
+                      )))}
+                    </tbody>
+                  </table>
+                </div>
+
+                {/* PAGINATION FOOTER (MATCHING IMAGE 1 & DESIGN SYSTEM) */}
+                <div className="flex flex-col sm:flex-row items-center justify-between gap-4 px-5 sm:px-6 py-3.5 border-t border-[#FAE0E1] bg-white rounded-b-2xl">
+                  <div className="text-xs text-[#7A6E71] flex items-center gap-2">
+                    <span>
+                      Showing <strong className="text-[#2D2528]">{filteredReservations.length === 0 ? 0 : (reservationsPage - 1) * reservationsPerPage + 1}</strong> to <strong className="text-[#2D2528]">{Math.min(reservationsPage * reservationsPerPage, filteredReservations.length)}</strong> of <strong className="text-[#2D2528]">{filteredReservations.length}</strong> bookings
+                    </span>
+                    <span className="text-[#D1C7C0]">|</span>
+                    <div className="flex items-center gap-1.5">
+                      <span>Rows:</span>
+                      <select
+                        value={reservationsPerPage}
+                        onChange={(e) => {
+                          setReservationsPerPage(Number(e.target.value));
+                          setReservationsPage(1);
+                        }}
+                        className="px-2 py-0.5 bg-[#FAF7F5] border border-[#EFE5DE] rounded-md text-xs font-bold text-[#2D2528] focus:outline-none focus:ring-1 focus:ring-[#541525] cursor-pointer"
+                      >
+                        <option value={5}>5</option>
+                        <option value={10}>10</option>
+                        <option value={15}>15</option>
+                        <option value={20}>20</option>
+                      </select>
+                    </div>
+                  </div>
+
+                  <div className="flex items-center gap-1.5">
+                    <button
+                      type="button"
+                      onClick={() => setReservationsPage(p => Math.max(1, p - 1))}
+                      disabled={reservationsPage === 1}
+                      className="px-3 py-1.5 rounded-lg border border-[#EFE5DE] text-xs font-semibold text-[#2D2528] hover:bg-[#FAF7F5] disabled:opacity-40 disabled:cursor-not-allowed flex items-center gap-1 transition-colors cursor-pointer"
+                    >
+                      <ChevronLeft className="w-3.5 h-3.5" />
+                      <span>Previous</span>
+                    </button>
+
+                    <div className="flex items-center gap-1">
+                      {Array.from({ length: totalReservationPages }, (_, i) => i + 1).map((num) => (
+                        <button
+                          key={num}
+                          type="button"
+                          onClick={() => setReservationsPage(num)}
+                          className={`w-7 h-7 rounded-lg text-xs font-bold transition-all cursor-pointer ${
+                            reservationsPage === num
+                              ? 'bg-[#541525] text-white shadow-xs'
+                              : 'bg-white text-[#7A6E71] border border-[#EFE5DE] hover:bg-[#FAF7F5] hover:text-[#2D2528]'
+                          }`}
+                        >
+                          {num}
+                        </button>
+                      ))}
+                    </div>
+
+                    <button
+                      type="button"
+                      onClick={() => setReservationsPage(p => Math.min(totalReservationPages, p + 1))}
+                      disabled={reservationsPage === totalReservationPages}
+                      className="px-3 py-1.5 rounded-lg border border-[#EFE5DE] text-xs font-semibold text-[#2D2528] hover:bg-[#FAF7F5] disabled:opacity-40 disabled:cursor-not-allowed flex items-center gap-1 transition-colors cursor-pointer"
+                    >
+                      <span>Next</span>
+                      <ChevronRight className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
+                </div>
+
+              </div>
+
+            </div>
+          )}
+
+          {/* ========================================================
+              TAB: GUESTS (EXACT MATCH TO REFERENCE IMAGE)
+             ======================================================== */}
+          {activeTab === 'guests' && (
+            <div className="space-y-5 animate-in fade-in duration-200">
+              
+              {/* ----------------------------------------------------
+                  TOP METRIC KPI CARDS (ROW OF 4 LARGE CARDS)
+                 ---------------------------------------------------- */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 w-full min-w-0">
+                
+                {/* 1. Total Registered Guests (1,248) */}
+                <div className="bg-white rounded-2xl border border-[#FAE0E1] p-3.5 sm:p-4 flex items-center gap-3 shadow-2xs hover:shadow-md hover:-translate-y-0.5 transition-all duration-200 cursor-default select-none min-w-0">
+                  <div className="w-8 h-8 rounded-full bg-[#AC1F3D] text-white flex items-center justify-center shrink-0 shadow-xs">
+                    <Users className="w-4 h-4 text-white" />
+                  </div>
+                  <div className="min-w-0">
+                    <p className="text-2xl sm:text-3xl font-bold text-[#8F1533] tracking-tight leading-none">1,248</p>
+                    <p className="text-xs font-semibold text-[#5A5052] mt-1 truncate">Total Registered Guests</p>
+                  </div>
+                </div>
+
+                {/* 2. New Customers (420) */}
+                <div className="bg-white rounded-2xl border border-[#FAE0E1] p-3.5 sm:p-4 flex items-center gap-3 shadow-2xs hover:shadow-md hover:-translate-y-0.5 transition-all duration-200 cursor-default select-none min-w-0">
+                  <div className="w-8 h-8 rounded-full bg-[#FAE0E1] text-[#AC1F3D] flex items-center justify-center shrink-0 shadow-xs">
+                    <UserPlus className="w-4 h-4 text-[#AC1F3D]" />
+                  </div>
+                  <div className="min-w-0">
+                    <p className="text-2xl sm:text-3xl font-bold text-[#8F1533] tracking-tight leading-none">420</p>
+                    <p className="text-xs font-semibold text-[#5A5052] mt-1 truncate">New Customers</p>
+                  </div>
+                </div>
+
+                {/* 3. Returning Customers (828) */}
+                <div className="bg-white rounded-2xl border border-[#FAE0E1] p-3.5 sm:p-4 flex items-center gap-3 shadow-2xs hover:shadow-md hover:-translate-y-0.5 transition-all duration-200 cursor-default select-none min-w-0">
+                  <div className="w-8 h-8 rounded-full bg-[#FCEAD2] text-[#8D4F1E] flex items-center justify-center shrink-0 shadow-xs">
+                    <RotateCw className="w-4 h-4 text-[#8D4F1E]" />
+                  </div>
+                  <div className="min-w-0">
+                    <p className="text-2xl sm:text-3xl font-bold text-[#8F1533] tracking-tight leading-none">828</p>
+                    <p className="text-xs font-semibold text-[#5A5052] mt-1 truncate">Returning Customers</p>
+                  </div>
+                </div>
+
+                {/* 4. Today's Arrivals (132) */}
+                <div className="bg-white rounded-2xl border border-[#FAE0E1] p-3.5 sm:p-4 flex items-center gap-3 shadow-2xs hover:shadow-md hover:-translate-y-0.5 transition-all duration-200 cursor-default select-none min-w-0">
+                  <div className="w-8 h-8 rounded-full bg-[#EDE2F8] text-[#6D28D9] flex items-center justify-center shrink-0 shadow-xs">
+                    <Calendar className="w-4 h-4 text-[#6D28D9]" />
+                  </div>
+                  <div className="min-w-0">
+                    <p className="text-2xl sm:text-3xl font-bold text-[#8F1533] tracking-tight leading-none">132</p>
+                    <p className="text-xs font-semibold text-[#5A5052] mt-1 truncate">Today's Arrivals</p>
+                  </div>
+                </div>
+
+              </div>
+
+              {/* ----------------------------------------------------
+                  TABLE SECTION: GUEST LIST
+                 ---------------------------------------------------- */}
+              <div className="bg-white rounded-2xl border border-[#FAE0E1] shadow-xs w-full min-w-0 relative">
+                
+                {/* TOP HEADER BAR: SOLID DEEP BURGUNDY / MAROON */}
+                <div className="bg-[#AC1F3D] rounded-t-2xl px-5 sm:px-6 py-3.5 flex flex-col md:flex-row justify-between items-center gap-3 relative z-20">
+                  <div className="flex items-center gap-2.5 text-white self-start md:self-auto">
+                    <Users className="w-5 h-5 text-white" />
+                    <h3 className="font-hanken text-lg font-bold text-white tracking-wide">Guest List</h3>
+                  </div>
+
+                  <div className="flex items-center gap-3 w-full md:w-auto justify-end">
+                    {/* Search Input */}
+                    <div className="relative flex-1 md:w-80">
+                      <Search className="w-4 h-4 text-[#7A6E71] absolute left-3.5 top-1/2 -translate-y-1/2" />
+                      <input
+                        type="text"
+                        placeholder="Search by Guest ID, Name, Phone or Email"
+                        value={guestSearch}
+                        onChange={(e) => setGuestSearch(e.target.value)}
+                        className="w-full bg-white text-[#2D2528] rounded-full pl-9 pr-4 py-2 text-xs border-0 placeholder-[#8C8285] focus:outline-none focus:ring-2 focus:ring-[#D94B68] shadow-inner"
+                      />
+                    </div>
+
+                    {/* Filter Button & Dropdown */}
+                    <div className="relative" ref={guestFilterRef}>
+                      <button
+                        type="button"
+                        onClick={() => setGuestFilterOpen(!guestFilterOpen)}
+                        className="rounded-full border border-white/30 bg-transparent hover:bg-white/10 text-white text-xs font-medium px-4 py-2 flex items-center gap-1.5 transition-colors cursor-pointer select-none"
+                      >
+                        <Filter className="w-3.5 h-3.5 text-white" />
+                        <span>{guestFilter === 'All' ? 'Filter' : guestFilter}</span>
+                        <ChevronDown className="w-3.5 h-3.5 text-white" />
+                      </button>
+
+                      {guestFilterOpen && (
+                        <div className="absolute right-0 mt-2 w-44 bg-white rounded-2xl border border-[#FAE0E1] shadow-2xl py-1.5 z-50 text-xs animate-in fade-in zoom-in-95 duration-150">
+                          {['All', 'Returning', 'New'].map((type) => (
+                            <button
+                              key={type}
+                              type="button"
+                              onClick={() => {
+                                setGuestFilter(type);
+                                setGuestFilterOpen(false);
+                              }}
+                              className={`w-full px-3.5 py-2 text-left flex items-center justify-between hover:bg-[#FAE0E1]/30 hover:text-[#8F1533] font-medium transition-colors ${
+                                guestFilter === type ? 'text-[#8F1533] font-bold bg-[#FAE0E1]/30' : 'text-[#2D2528]'
+                              }`}
+                            >
+                              <span>{type === 'All' ? 'All Guests' : type}</span>
+                              {guestFilter === type && <Check className="w-3.5 h-3.5 text-[#8F1533]" />}
+                            </button>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+                  </div>
+                </div>
+
+                {/* TABLE OF GUESTS (EXACT 8 COLUMNS FROM IMAGE) */}
+                <div className="overflow-x-auto w-full min-h-[300px]">
+                  <table className="w-full text-left border-collapse text-xs">
+                    <thead>
+                      <tr className="bg-[#FAE0E1]/50 border-b border-[#FAE0E1] text-[#8F1533] font-bold">
+                        <th className="py-3 px-4 whitespace-nowrap">Guest ID</th>
+                        <th className="py-3 px-4 whitespace-nowrap">Customer Name</th>
+                        <th className="py-3 px-4 whitespace-nowrap">Phone Number</th>
+                        <th className="py-3 px-4 whitespace-nowrap">Email</th>
+                        <th className="py-3 px-4 whitespace-nowrap text-center">Total Visits</th>
+                        <th className="py-3 px-4 whitespace-nowrap">Last Visit</th>
+                        <th className="py-3 px-4 whitespace-nowrap">Guest Type</th>
+                        <th className="py-3 px-4 whitespace-nowrap text-center">Action</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-[#FAE0E1]">
+                      {filteredGuests.map((item) => (
+                        <tr key={item.id} className="hover:bg-[#FAE0E1]/20 transition-colors">
+                          <td className="py-3.5 px-4 font-medium text-[#2D2528] whitespace-nowrap">{item.id}</td>
+                          <td className="py-3.5 px-4 font-medium text-[#2D2528] whitespace-nowrap">{item.customerName}</td>
+                          <td className="py-3.5 px-4 text-[#4A4545] whitespace-nowrap">{item.phoneNumber}</td>
+                          <td className="py-3.5 px-4 text-[#4A4545] whitespace-nowrap">{item.email}</td>
+                          <td className="py-3.5 px-4 text-center font-medium text-[#2D2528] whitespace-nowrap">{item.totalVisits}</td>
+                          <td className="py-3.5 px-4 text-[#4A4545] whitespace-nowrap">{item.lastVisit}</td>
+                          <td className="py-3.5 px-4 whitespace-nowrap">
+                            {item.guestType === 'Returning' ? (
+                              <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-medium bg-[#DCFCE7] text-[#15803D]">
+                                <span className="w-1.5 h-1.5 rounded-full bg-[#16A34A]"></span>
+                                Returning
+                              </span>
+                            ) : (
+                              <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-medium bg-[#E0F2FE] text-[#0369A1]">
+                                <span className="w-1.5 h-1.5 rounded-full bg-[#0284C7]"></span>
+                                New
+                              </span>
+                            )}
+                          </td>
+                          <td className="py-3.5 px-4 text-center whitespace-nowrap">
+                            <button
+                              type="button"
+                              onClick={() => setSelectedGuestProfile(item)}
+                              className="inline-flex items-center gap-1.5 px-3.5 py-1 rounded-full border border-[#D94B68]/60 hover:border-[#AC1F3D] hover:bg-[#AC1F3D] hover:text-white text-[#AC1F3D] text-xs font-medium transition-all cursor-pointer"
+                            >
+                              <Eye className="w-3.5 h-3.5" />
+                              <span>View Profile</span>
+                            </button>
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+
+                {/* TABLE FOOTER / PAGINATION (EXACT MATCHING IMAGE) */}
+                <div className="p-4 border-t border-[#FAE0E1] flex flex-col sm:flex-row justify-between items-center gap-3 text-xs bg-white">
+                  <p className="text-[#7A6E71] font-medium">
+                    Showing 1-5 of 1,248 guests
+                  </p>
+                  
+                  <div className="flex items-center gap-1.5">
+                    <button
+                      type="button"
+                      className="w-7 h-7 rounded-lg border border-[#FAE0E1] flex items-center justify-center text-[#7A6E71] hover:bg-[#F0EDE8] transition-colors cursor-pointer"
+                      aria-label="Previous page"
+                    >
+                      <ChevronLeft className="w-3.5 h-3.5" />
+                    </button>
+                    
+                    <button
+                      type="button"
+                      className="w-7 h-7 rounded-lg bg-[#AC1F3D] text-white font-bold flex items-center justify-center text-xs shadow-xs"
+                    >
+                      1
+                    </button>
+
+                    <button
+                      type="button"
+                      className="w-7 h-7 rounded-lg text-[#2D2528] hover:bg-[#F0EDE8] flex items-center justify-center text-xs font-medium transition-colors cursor-pointer"
+                    >
+                      2
+                    </button>
+
+                    <button
+                      type="button"
+                      className="w-7 h-7 rounded-lg text-[#2D2528] hover:bg-[#F0EDE8] flex items-center justify-center text-xs font-medium transition-colors cursor-pointer"
+                    >
+                      3
+                    </button>
+
+                    <span className="px-1 text-xs text-[#7A6E71] select-none">...</span>
+
+                    <button
+                      type="button"
+                      className="w-7 h-7 rounded-lg text-[#2D2528] hover:bg-[#F0EDE8] flex items-center justify-center text-xs font-medium transition-colors cursor-pointer"
+                    >
+                      50
+                    </button>
+
+                    <button
+                      type="button"
+                      className="w-7 h-7 rounded-lg border border-[#FAE0E1] flex items-center justify-center text-[#7A6E71] hover:bg-[#F0EDE8] transition-colors cursor-pointer"
+                      aria-label="Next page"
+                    >
+                      <ChevronRight className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
+                </div>
+
+              </div>
+
+            </div>
+          )}
+
+          {/* ========================================================
+              TAB: TABLES (EXACT MATCH TO REFERENCE IMAGE)
+             ======================================================== */}
+          {activeTab === 'tables' && (() => {
+            // Filter logic
+            const filteredTables = tablesList.filter(t => {
+              const query = tableSearch.toLowerCase();
+              const matchesSearch = 
+                t.id.toLowerCase().includes(query) ||
+                t.guestName.toLowerCase().includes(query) ||
+                t.bookingId.toLowerCase().includes(query) ||
+                t.assignedWaiter.toLowerCase().includes(query) ||
+                t.reservationId.toLowerCase().includes(query);
+
+              const matchesCapacity = 
+                tableCapacityFilter === 'All' ||
+                (tableCapacityFilter === '2 Seater' && (t.capacity === '2' || t.capacity.includes('2'))) ||
+                (tableCapacityFilter === '4 Seater' && (t.capacity === '4' || t.capacity.includes('4'))) ||
+                (tableCapacityFilter === '6 Seater' && (t.capacity === '6' || t.capacity.includes('6')));
+
+              const matchesArea = 
+                tableAreaFilter === 'All Areas' || 
+                t.diningArea.toLowerCase() === tableAreaFilter.toLowerCase();
+
+              const matchesStatus = 
+                tableStatusFilter === 'All Status' || 
+                t.status.toLowerCase() === tableStatusFilter.toLowerCase();
+
+              return matchesSearch && matchesCapacity && matchesArea && matchesStatus;
+            });
+
+            const itemsPerPage = 5;
+            const totalPages = Math.ceil(filteredTables.length / itemsPerPage) || 1;
+            const startIndex = (tablePage - 1) * itemsPerPage;
+            const paginatedTables = filteredTables.slice(startIndex, startIndex + itemsPerPage);
+
+            const handleToggleSelectRow = (id) => {
+              setSelectedTableRows(prev => 
+                prev.includes(id) ? prev.filter(item => item !== id) : [...prev, id]
+              );
+            };
+
+            const handleSelectAll = (e) => {
+              if (e.target.checked) {
+                setSelectedTableRows(paginatedTables.map(t => t.id));
+              } else {
+                setSelectedTableRows([]);
+              }
+            };
+
+            const handleResetFilters = () => {
+              setTableSearch('');
+              setTableCapacityFilter('All');
+              setTableAreaFilter('All Areas');
+              setTableStatusFilter('All Status');
+              setTablePage(1);
+            };
+
+            const renderTableStatusBadge = (status) => {
+              switch (status) {
+                case 'Available':
+                  return (
+                    <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-medium bg-[#DCFCE7] text-[#15803D]">
+                      <span className="w-1.5 h-1.5 rounded-full bg-[#16A34A]"></span>
+                      Available
+                    </span>
+                  );
+                case 'Reserved':
+                  return (
+                    <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-medium bg-[#FEF0E4] text-[#C2410C]">
+                      <span className="w-1.5 h-1.5 rounded-full bg-[#EA580C]"></span>
+                      Reserved
+                    </span>
+                  );
+                case 'Occupied':
+                  return (
+                    <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-medium bg-[#FDE8EC] text-[#B91C1C]">
+                      <span className="w-1.5 h-1.5 rounded-full bg-[#E11D48]"></span>
+                      Occupied
+                    </span>
+                  );
+                case 'Cleaning':
+                  return (
+                    <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-medium bg-[#E0F2FE] text-[#0369A1]">
+                      <span className="w-1.5 h-1.5 rounded-full bg-[#0284C7]"></span>
+                      Cleaning
+                    </span>
+                  );
+                default:
+                  return (
+                    <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-medium bg-gray-100 text-gray-700">
+                      {status}
+                    </span>
+                  );
+              }
+            };
+
+            return (
+              <div className="space-y-5 animate-in fade-in duration-200">
+                
+                {/* ----------------------------------------------------
+                    1. TOP METRIC STAT CARDS (ROW OF 5 STAT CARDS)
+                   ---------------------------------------------------- */}
+                <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3.5 sm:gap-4 w-full min-w-0">
+                  
+                  {/* Stat 1: Total Tables (24) */}
+                  <div className="bg-white rounded-2xl border border-[#FAE0E1] p-3.5 sm:p-4 flex items-center gap-3 shadow-2xs hover:shadow-md hover:-translate-y-0.5 transition-all duration-200 cursor-default select-none min-w-0">
+                    <div className="w-8 h-8 rounded-full bg-[#7E1D2D] text-white flex items-center justify-center shrink-0 shadow-xs">
+                      <TableWithChairsIcon className="w-4 h-4 text-white" />
+                    </div>
+                    <div className="min-w-0">
+                      <p className="text-2xl sm:text-3xl font-bold text-[#8F1533] tracking-tight leading-none">24</p>
+                      <p className="text-xs font-semibold text-[#5A5052] mt-1 truncate">Total Tables</p>
+                    </div>
+                  </div>
+
+                  {/* Stat 2: Available (8) */}
+                  <div className="bg-white rounded-2xl border border-[#FAE0E1] p-3.5 sm:p-4 flex items-center gap-3 shadow-2xs hover:shadow-md hover:-translate-y-0.5 transition-all duration-200 cursor-default select-none min-w-0">
+                    <div className="w-8 h-8 rounded-full bg-[#FAE0E1] text-[#8F1533] flex items-center justify-center shrink-0 shadow-xs">
+                      <Check className="w-4 h-4 text-[#8F1533] stroke-[2.5]" />
+                    </div>
+                    <div className="min-w-0">
+                      <p className="text-2xl sm:text-3xl font-bold text-[#8F1533] tracking-tight leading-none">8</p>
+                      <p className="text-xs font-semibold text-[#5A5052] mt-1 truncate">Available</p>
+                    </div>
+                  </div>
+
+                  {/* Stat 3: Reserved (7) */}
+                  <div className="bg-white rounded-2xl border border-[#FAE0E1] p-3.5 sm:p-4 flex items-center gap-3 shadow-2xs hover:shadow-md hover:-translate-y-0.5 transition-all duration-200 cursor-default select-none min-w-0">
+                    <div className="w-8 h-8 rounded-full bg-[#FCEAD2] text-[#EA580C] flex items-center justify-center shrink-0 shadow-xs">
+                      <Calendar className="w-4 h-4 text-[#EA580C]" />
+                    </div>
+                    <div className="min-w-0">
+                      <p className="text-2xl sm:text-3xl font-bold text-[#8F1533] tracking-tight leading-none">7</p>
+                      <p className="text-xs font-semibold text-[#5A5052] mt-1 truncate">Reserved</p>
+                    </div>
+                  </div>
+
+                  {/* Stat 4: Occupied (6) */}
+                  <div className="bg-white rounded-2xl border border-[#FAE0E1] p-3.5 sm:p-4 flex items-center gap-3 shadow-2xs hover:shadow-md hover:-translate-y-0.5 transition-all duration-200 cursor-default select-none min-w-0">
+                    <div className="w-8 h-8 rounded-full bg-[#FCE3DF] text-[#E11D48] flex items-center justify-center shrink-0 shadow-xs">
+                      <Users className="w-4 h-4 text-[#E11D48]" />
+                    </div>
+                    <div className="min-w-0">
+                      <p className="text-2xl sm:text-3xl font-bold text-[#8F1533] tracking-tight leading-none">6</p>
+                      <p className="text-xs font-semibold text-[#5A5052] mt-1 truncate">Occupied</p>
+                    </div>
+                  </div>
+
+                  {/* Stat 5: Cleaning (3) */}
+                  <div className="bg-white rounded-2xl border border-[#FAE0E1] p-3.5 sm:p-4 flex items-center gap-3 shadow-2xs hover:shadow-md hover:-translate-y-0.5 transition-all duration-200 cursor-default select-none min-w-0">
+                    <div className="w-8 h-8 rounded-full bg-[#E0F2FE] text-[#0284C7] flex items-center justify-center shrink-0 shadow-xs">
+                      <Sparkles className="w-4 h-4 text-[#0284C7]" />
+                    </div>
+                    <div className="min-w-0">
+                      <p className="text-2xl sm:text-3xl font-bold text-[#8F1533] tracking-tight leading-none">3</p>
+                      <p className="text-xs font-semibold text-[#5A5052] mt-1 truncate">Cleaning</p>
+                    </div>
+                  </div>
+
+                </div>
+
+                {/* ----------------------------------------------------
+                    2. FILTER & SEARCH CONTROL BAR (EXACT REFERENCE UI)
+                   ---------------------------------------------------- */}
+                <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
+                  
+                  {/* Left Filters: Table Capacity (Crimson pill) | All Areas | All Status */}
+                  <div className="flex flex-wrap items-center gap-2.5">
+                    
+                    {/* Filter 1: Table Capacity (Solid Crimson Pill with dropdown) */}
+                    <div className="relative" ref={capacityFilterRef}>
+                      <button
+                        type="button"
+                        onClick={() => setCapacityDropdownOpen(!capacityDropdownOpen)}
+                        className="bg-[#AC1F3D] hover:bg-[#8F1533] text-white px-4 py-2 rounded-full text-xs font-semibold flex items-center gap-2 transition-colors cursor-pointer shadow-xs select-none"
+                      >
+                        <Filter className="w-3.5 h-3.5 text-white" />
+                        <span>{tableCapacityFilter === 'All' ? 'Table Capacity' : tableCapacityFilter}</span>
+                        <ChevronDown className="w-3.5 h-3.5 text-white" />
+                      </button>
+
+                      {capacityDropdownOpen && (
+                        <div className="absolute left-0 mt-2 w-48 bg-white rounded-2xl border border-[#FAE0E1] shadow-2xl py-1.5 z-50 text-xs animate-in fade-in zoom-in-95 duration-150">
+                          {['All', '2 Seater', '4 Seater', '6 Seater'].map((cap) => (
+                            <button
+                              key={cap}
+                              type="button"
+                              onClick={() => {
+                                setTableCapacityFilter(cap);
+                                setCapacityDropdownOpen(false);
+                                setTablePage(1);
+                              }}
+                              className={`w-full px-4 py-2.5 text-left flex items-center gap-3 hover:bg-[#FAE0E1]/30 font-semibold transition-colors cursor-pointer ${
+                                tableCapacityFilter === cap ? 'text-[#8F1533] bg-[#FAE0E1]/30' : 'text-[#2D2528]'
+                              }`}
+                            >
+                              <Users className="w-3.5 h-3.5 text-[#8F1533]" />
+                              <span>{cap === 'All' ? 'All Capacities' : cap}</span>
+                              {tableCapacityFilter === cap && <Check className="w-3.5 h-3.5 text-[#8F1533] ml-auto" />}
+                            </button>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+
+                    {/* Filter 2: All Areas (White pill with MapPin) */}
+                    <div className="relative" ref={areaFilterRef}>
+                      <button
+                        type="button"
+                        onClick={() => setAreaDropdownOpen(!areaDropdownOpen)}
+                        className="bg-white border border-[#FAE0E1] text-[#2D2528] hover:bg-[#FAE0E1]/20 px-4 py-2 rounded-full text-xs font-semibold flex items-center gap-2 transition-colors cursor-pointer shadow-2xs select-none"
+                      >
+                        <MapPin className="w-3.5 h-3.5 text-[#D94B68]" />
+                        <span>{tableAreaFilter}</span>
+                        <ChevronDown className="w-3.5 h-3.5 text-[#7A6E71]" />
+                      </button>
+
+                      {areaDropdownOpen && (
+                        <div className="absolute left-0 mt-2 w-44 bg-white rounded-2xl border border-[#FAE0E1] shadow-2xl py-1.5 z-50 text-xs animate-in fade-in zoom-in-95 duration-150">
+                          {['All Areas', 'Indoor', 'Outdoor'].map((area) => (
+                            <button
+                              key={area}
+                              type="button"
+                              onClick={() => {
+                                setTableAreaFilter(area);
+                                setAreaDropdownOpen(false);
+                                setTablePage(1);
+                              }}
+                              className={`w-full px-4 py-2 text-left flex items-center justify-between hover:bg-[#FAE0E1]/30 font-medium transition-colors cursor-pointer ${
+                                tableAreaFilter === area ? 'text-[#8F1533] font-bold bg-[#FAE0E1]/30' : 'text-[#2D2528]'
+                              }`}
+                            >
+                              <span>{area}</span>
+                              {tableAreaFilter === area && <Check className="w-3.5 h-3.5 text-[#8F1533]" />}
+                            </button>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+
+                    {/* Filter 3: All Status (White pill with Grid/Calendar) */}
+                    <div className="relative" ref={statusFilterRef}>
+                      <button
+                        type="button"
+                        onClick={() => setStatusDropdownOpen(!statusDropdownOpen)}
+                        className="bg-white border border-[#FAE0E1] text-[#2D2528] hover:bg-[#FAE0E1]/20 px-4 py-2 rounded-full text-xs font-semibold flex items-center gap-2 transition-colors cursor-pointer shadow-2xs select-none"
+                      >
+                        <Calendar className="w-3.5 h-3.5 text-[#D94B68]" />
+                        <span>{tableStatusFilter}</span>
+                        <ChevronDown className="w-3.5 h-3.5 text-[#7A6E71]" />
+                      </button>
+
+                      {statusDropdownOpen && (
+                        <div className="absolute left-0 mt-2 w-44 bg-white rounded-2xl border border-[#FAE0E1] shadow-2xl py-1.5 z-50 text-xs animate-in fade-in zoom-in-95 duration-150">
+                          {['All Status', 'Available', 'Reserved', 'Occupied', 'Cleaning'].map((st) => (
+                            <button
+                              key={st}
+                              type="button"
+                              onClick={() => {
+                                setTableStatusFilter(st);
+                                setStatusDropdownOpen(false);
+                                setTablePage(1);
+                              }}
+                              className={`w-full px-4 py-2 text-left flex items-center justify-between hover:bg-[#FAE0E1]/30 font-medium transition-colors cursor-pointer ${
+                                tableStatusFilter === st ? 'text-[#8F1533] font-bold bg-[#FAE0E1]/30' : 'text-[#2D2528]'
+                              }`}
+                            >
+                              <span>{st}</span>
+                              {tableStatusFilter === st && <Check className="w-3.5 h-3.5 text-[#8F1533]" />}
+                            </button>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+
+                  </div>
+
+                  {/* Right: Search Input + Reset Button */}
+                  <div className="flex items-center gap-2.5 w-full sm:w-auto justify-end">
+                    {/* Search */}
+                    <div className="relative flex-1 sm:w-72">
+                      <Search className="w-4 h-4 text-[#7A6E71] absolute left-3.5 top-1/2 -translate-y-1/2" />
+                      <input
+                        type="text"
+                        placeholder="Search by Table ID, Guest Name..."
+                        value={tableSearch}
+                        onChange={(e) => {
+                          setTableSearch(e.target.value);
+                          setTablePage(1);
+                        }}
+                        className="w-full bg-white text-[#2D2528] rounded-full pl-9 pr-4 py-2 text-xs border border-[#FAE0E1] placeholder-[#8C8285] focus:outline-none focus:ring-2 focus:ring-[#D94B68] shadow-2xs"
+                      />
+                    </div>
+
+                    {/* Reset Button (Solid Crimson Pill) */}
+                    <button
+                      type="button"
+                      onClick={handleResetFilters}
+                      className="bg-[#AC1F3D] hover:bg-[#8F1533] text-white px-4 py-2 rounded-full text-xs font-semibold flex items-center gap-1.5 transition-colors cursor-pointer shadow-xs shrink-0 select-none"
+                    >
+                      <RotateCw className="w-3.5 h-3.5 text-white" />
+                      <span>Reset</span>
+                    </button>
+                  </div>
+
+                </div>
+
+                {/* ----------------------------------------------------
+                    3. TABLE REGISTRY (EXACT 10 COLUMNS MATCHING IMAGE)
+                   ---------------------------------------------------- */}
+                <div className="bg-white rounded-2xl border border-[#FAE0E1] shadow-xs w-full min-w-0 relative">
+                  
+                  {/* Top Header Banner: Deep Berry Red with Columns */}
+                  <div className="overflow-x-auto rounded-t-2xl">
+                    <table className="w-full text-left border-collapse text-xs">
+                      <thead>
+                        <tr className="bg-[#AC1F3D] text-white font-bold">
+                          <th className="py-3.5 px-4 w-10 text-center">
+                            <input 
+                              type="checkbox" 
+                              onChange={handleSelectAll}
+                              checked={paginatedTables.length > 0 && paginatedTables.every(t => selectedTableRows.includes(t.id))}
+                              className="rounded border-white/40 accent-[#AC1F3D] text-[#AC1F3D] focus:ring-0 cursor-pointer"
+                            />
+                          </th>
+                          <th className="py-3.5 px-4 whitespace-nowrap">Table Number</th>
+                          <th className="py-3.5 px-4 whitespace-nowrap">Dining Area</th>
+                          <th className="py-3.5 px-4 whitespace-nowrap">Capacity</th>
+                          <th className="py-3.5 px-4 whitespace-nowrap">Status</th>
+                          <th className="py-3.5 px-4 whitespace-nowrap">Guest Name</th>
+                          <th className="py-3.5 px-4 whitespace-nowrap">Booking ID</th>
+                          <th className="py-3.5 px-4 whitespace-nowrap">Reservation ID</th>
+                          <th className="py-3.5 px-4 whitespace-nowrap">Assigned Waiter</th>
+                          <th className="py-3.5 px-4 whitespace-nowrap text-center">Action</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-[#FAE0E1]">
+                        {paginatedTables.length === 0 ? (
+                          <tr>
+                            <td colSpan="10" className="py-16 text-center text-[#7A6E71] font-medium text-xs">
+                              No tables found matching your search and filter criteria.
+                            </td>
+                          </tr>
+                        ) : (
+                          paginatedTables.map((t) => (
+                            <tr key={t.id} className="hover:bg-[#FAE0E1]/20 transition-colors">
+                              <td className="py-3.5 px-4 text-center">
+                                <input 
+                                  type="checkbox" 
+                                  checked={selectedTableRows.includes(t.id)}
+                                  onChange={() => handleToggleSelectRow(t.id)}
+                                  className="rounded border-[#FAE0E1] accent-[#AC1F3D] text-[#AC1F3D] focus:ring-0 cursor-pointer"
+                                />
+                              </td>
+                              <td className="py-3.5 px-4 font-bold text-[#2D2528] whitespace-nowrap">{t.id}</td>
+                              <td className="py-3.5 px-4 text-[#4A4545] whitespace-nowrap">{t.diningArea}</td>
+                              <td className="py-3.5 px-4 text-[#4A4545] font-medium whitespace-nowrap">{t.capacity}</td>
+                              <td className="py-3.5 px-4 whitespace-nowrap">{renderTableStatusBadge(t.status)}</td>
+                              <td className="py-3.5 px-4 font-medium text-[#2D2528] whitespace-nowrap">{t.guestName}</td>
+                              <td className="py-3.5 px-4 font-hanken font-bold text-[#8F1533] whitespace-nowrap">{t.bookingId}</td>
+                              <td className="py-3.5 px-4 font-hanken text-[#4A4545] whitespace-nowrap">{t.reservationId}</td>
+                              <td className="py-3.5 px-4 text-[#4A4545] font-medium whitespace-nowrap">{t.assignedWaiter}</td>
+                              <td className="py-3.5 px-4 text-center whitespace-nowrap">
+                                <button
+                                  type="button"
+                                  onClick={() => setSelectedTableDetails(t)}
+                                  className="inline-flex items-center gap-1 px-3.5 py-1 rounded-full border border-[#D94B68]/60 hover:border-[#AC1F3D] hover:bg-[#AC1F3D] hover:text-white text-[#AC1F3D] text-xs font-semibold transition-all cursor-pointer shadow-2xs"
+                                >
+                                  <span>View</span>
+                                  <ChevronDown className="w-3 h-3" />
+                                </button>
+                              </td>
+                            </tr>
+                          ))
+                        )}
+                      </tbody>
+                    </table>
+                  </div>
+
+                  {/* TABLE FOOTER / PAGINATION (MATCHING REFERENCE IMAGE) */}
+                  <div className="p-4 border-t border-[#FAE0E1] flex flex-col sm:flex-row justify-between items-center gap-3 text-xs bg-white rounded-b-2xl">
+                    <p className="text-[#7A6E71] font-medium">
+                      Showing {filteredTables.length > 0 ? `${startIndex + 1}-${Math.min(startIndex + itemsPerPage, filteredTables.length)}` : '0'} of {filteredTables.length} tables
+                    </p>
+                    
+                    <div className="flex items-center gap-1.5">
+                      <button
+                        type="button"
+                        onClick={() => setTablePage(prev => Math.max(prev - 1, 1))}
+                        disabled={tablePage === 1}
+                        className="w-7 h-7 rounded-lg border border-[#FAE0E1] flex items-center justify-center text-[#7A6E71] hover:bg-[#F0EDE8] transition-colors cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
+                        aria-label="Previous page"
+                      >
+                        <ChevronLeft className="w-3.5 h-3.5" />
+                      </button>
+                      
+                      {Array.from({ length: totalPages }, (_, i) => i + 1).map((p) => (
+                        <button
+                          key={p}
+                          type="button"
+                          onClick={() => setTablePage(p)}
+                          className={`w-7 h-7 rounded-lg text-xs font-bold flex items-center justify-center transition-colors cursor-pointer ${
+                            tablePage === p
+                              ? 'bg-[#AC1F3D] text-white shadow-xs'
+                              : 'text-[#2D2528] hover:bg-[#F0EDE8]'
+                          }`}
+                        >
+                          {p}
+                        </button>
+                      ))}
+
+                      <button
+                        type="button"
+                        onClick={() => setTablePage(prev => Math.min(prev + 1, totalPages))}
+                        disabled={tablePage === totalPages}
+                        className="w-7 h-7 rounded-lg border border-[#FAE0E1] flex items-center justify-center text-[#7A6E71] hover:bg-[#F0EDE8] transition-colors cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
+                        aria-label="Next page"
+                      >
+                        <ChevronRight className="w-3.5 h-3.5" />
+                      </button>
+                    </div>
+                  </div>
+
+                </div>
+
+              </div>
+            );
+          })()}
+
+          {/* ========================================================
+              TAB: MY PROFILE (MATCHING EXACT REFERENCE UI)
              ======================================================== */}
           {activeTab === 'profile' && (
-            <div className="bg-white rounded-2xl border border-[#E8DDD8] shadow-sm p-8 space-y-6 max-w-2xl">
-              <div className="flex items-center gap-6 border-b border-[#E8DDD8] pb-6">
-                <img
-                  src={currentUser?.avatar || "https://images.unsplash.com/photo-1573496359142-b8d87734a5a2?auto=format&fit=crop&w=300&q=80"}
-                  alt={currentUser?.name}
-                  className="w-20 h-20 rounded-full object-cover border-4 border-[#873C50]"
-                />
-                <div>
-                  <h3 className="font-serif text-2xl font-bold text-[#2D2528]">{currentUser?.name}</h3>
-                  <p className="text-xs text-[#75696B] font-semibold">Front Desk & Reservations Concierge</p>
-                  <p className="text-xs text-[#75696B]">{currentUser?.email}</p>
+            <div className="w-full space-y-6 animate-in fade-in duration-200">
+              {/* Heading with Burgundy Underline */}
+              <div>
+                <h1 className="font-hanken text-3xl sm:text-4xl font-bold text-[#541525]">
+                  My Profile
+                </h1>
+                <div className="w-20 h-1 bg-[#541525] rounded-full mt-2" />
+              </div>
+
+              {/* Hero Profile Card */}
+              <div className="bg-white rounded-2xl p-6 sm:p-8 border border-[#FAE0E1] shadow-xs relative">
+                <div className="flex flex-col md:flex-row md:items-center justify-between gap-6 relative z-10">
+                  <div className="flex flex-col sm:flex-row items-center sm:items-start md:items-center gap-6">
+                    {/* Avatar with Camera Icon */}
+                    <div className="relative shrink-0 w-24 h-24 sm:w-28 sm:h-28 mx-auto sm:mx-0">
+                      <img
+                        src={profileData.avatar}
+                        alt={profileData.name}
+                        className="w-full h-full rounded-full object-cover object-center shadow-xs border-2 border-white ring-2 ring-[#541525]/10"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => setPhotoModalOpen(true)}
+                        className="absolute bottom-0 right-0 w-8 h-8 rounded-full bg-[#541525] hover:bg-[#3D0F1B] text-white shadow-md transition-all cursor-pointer hover:scale-105 active:scale-95 flex items-center justify-center ring-2 ring-white"
+                        title="Change photo"
+                      >
+                        <Camera className="w-4 h-4 text-white" />
+                      </button>
+                    </div>
+
+                    {/* Basic Info */}
+                    <div className="text-center sm:text-left space-y-2">
+                      <h2 className="text-2xl sm:text-[26px] font-bold text-[#1F191B] tracking-tight">
+                        {profileData.name}
+                      </h2>
+                      <div>
+                        <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-[#FDECEF] text-[#8F1D35]">
+                          <Sparkles className="w-3.5 h-3.5" />
+                          <span>{profileData.role}</span>
+                        </span>
+                      </div>
+                      <div className="flex flex-wrap items-center justify-center sm:justify-start gap-4 text-xs text-[#2D2528] pt-1 font-normal">
+                        <div className="flex items-center gap-2">
+                          <Mail className="w-3.5 h-3.5 text-[#8F1D35]" />
+                          <span>{profileData.email}</span>
+                        </div>
+                        <span className="text-[#E5D9D2] hidden sm:inline">|</span>
+                        <div className="flex items-center gap-2">
+                          <Phone className="w-3.5 h-3.5 text-[#8F1D35]" />
+                          <span>{profileData.phone}</span>
+                        </div>
+                        <span className="text-[#E5D9D2] hidden sm:inline">|</span>
+                        <div className="flex items-center gap-2">
+                          <MapPin className="w-3.5 h-3.5 text-[#8F1D35]" />
+                          <span>{profileData.location}</span>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* Edit Profile Button */}
+                  <button
+                    onClick={() => {
+                      setEditProfileForm({ ...profileData });
+                      setEditProfileModalOpen(true);
+                    }}
+                    className="self-center md:self-start px-5 py-2 rounded-full border border-[#8F1D35] text-[#8F1D35] hover:bg-[#8F1D35] hover:text-white hover:border-[#8F1D35] text-xs font-semibold flex items-center gap-2 cursor-pointer shadow-xs transition-all duration-200 shrink-0 active:scale-95"
+                  >
+                    <Pencil className="w-3.5 h-3.5" />
+                    <span>Edit Profile</span>
+                  </button>
                 </div>
               </div>
 
-              <div className="space-y-4">
-                <Input label="Staff Name" id="rec-name" defaultValue={currentUser?.name} />
-                <Input label="Email Address" id="rec-email" defaultValue={currentUser?.email} />
-                <Input label="Reception Desk Phone" id="rec-phone" defaultValue="+1 (555) 444-1234" />
-                <Input label="Change Password" id="rec-pass" type="password" placeholder="New passcode" />
-                <Button variant="primary" size="md" onClick={() => alert("Receptionist settings updated.")}>
-                  Save Profile Settings
-                </Button>
+              {/* Two Info Columns */}
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                
+                {/* 1. Personal Information Card */}
+                <div className="bg-white rounded-2xl p-6 sm:p-7 border border-[#FAE0E1] shadow-xs space-y-4">
+                  <div className="flex items-center gap-3 pb-3 border-b border-[#F4EDE8]">
+                    <div className="w-9 h-9 rounded-full bg-[#541525] text-white flex items-center justify-center shadow-xs">
+                      <User className="w-4 h-4" />
+                    </div>
+                    <h3 className="font-bold text-base text-[#1F191B]">Personal Information</h3>
+                  </div>
+
+                  <div className="space-y-3.5">
+                    {/* Full Name */}
+                    <div className="flex items-center justify-between text-[13px]">
+                      <div className="flex items-center gap-3">
+                        <div className="w-7 h-7 rounded-lg bg-[#FDECEF] text-[#8F1D35] flex items-center justify-center">
+                          <User className="w-3.5 h-3.5" />
+                        </div>
+                        <span className="text-[#6B5E62] font-normal">Full Name</span>
+                      </div>
+                      <span className="font-medium text-[#1F191B]">{profileData.name}</span>
+                    </div>
+
+                    {/* Email Address */}
+                    <div className="flex items-center justify-between text-[13px]">
+                      <div className="flex items-center gap-3">
+                        <div className="w-7 h-7 rounded-lg bg-[#FDECEF] text-[#8F1D35] flex items-center justify-center">
+                          <Mail className="w-3.5 h-3.5" />
+                        </div>
+                        <span className="text-[#6B5E62] font-normal">Email Address</span>
+                      </div>
+                      <span className="font-medium text-[#1F191B]">{profileData.email}</span>
+                    </div>
+
+                    {/* Phone Number */}
+                    <div className="flex items-center justify-between text-[13px]">
+                      <div className="flex items-center gap-3">
+                        <div className="w-7 h-7 rounded-lg bg-[#FDECEF] text-[#8F1D35] flex items-center justify-center">
+                          <Phone className="w-3.5 h-3.5" />
+                        </div>
+                        <span className="text-[#6B5E62] font-normal">Phone Number</span>
+                      </div>
+                      <span className="font-medium text-[#1F191B]">{profileData.phone}</span>
+                    </div>
+
+                    {/* Gender */}
+                    <div className="flex items-center justify-between text-[13px]">
+                      <div className="flex items-center gap-3">
+                        <div className="w-7 h-7 rounded-lg bg-[#FDECEF] text-[#8F1D35] flex items-center justify-center">
+                          <Users className="w-3.5 h-3.5" />
+                        </div>
+                        <span className="text-[#6B5E62] font-normal">Gender</span>
+                      </div>
+                      <span className="font-medium text-[#1F191B]">{profileData.gender}</span>
+                    </div>
+
+                    {/* Date of Birth */}
+                    <div className="flex items-center justify-between text-[13px]">
+                      <div className="flex items-center gap-3">
+                        <div className="w-7 h-7 rounded-lg bg-[#FDECEF] text-[#8F1D35] flex items-center justify-center">
+                          <Calendar className="w-3.5 h-3.5" />
+                        </div>
+                        <span className="text-[#6B5E62] font-normal">Date of Birth</span>
+                      </div>
+                      <span className="font-medium text-[#1F191B]">{profileData.dob}</span>
+                    </div>
+                  </div>
+                </div>
+
+                {/* 2. Work Details Card */}
+                <div className="bg-white rounded-2xl p-6 sm:p-7 border border-[#FAE0E1] shadow-xs space-y-4">
+                  <div className="flex items-center gap-3 pb-3 border-b border-[#F4EDE8]">
+                    <div className="w-9 h-9 rounded-full bg-[#541525] text-white flex items-center justify-center shadow-xs">
+                      <Briefcase className="w-4 h-4" />
+                    </div>
+                    <h3 className="font-bold text-base text-[#1F191B]">Work Details</h3>
+                  </div>
+
+                  <div className="space-y-3.5">
+                    {/* Employee ID */}
+                    <div className="flex items-center justify-between text-[13px]">
+                      <div className="flex items-center gap-3">
+                        <div className="w-7 h-7 rounded-lg bg-[#FDECEF] text-[#8F1D35] flex items-center justify-center">
+                          <IdCard className="w-3.5 h-3.5" />
+                        </div>
+                        <span className="text-[#6B5E62] font-normal">Employee ID</span>
+                      </div>
+                      <span className="font-medium text-[#1F191B]">{profileData.employeeId}</span>
+                    </div>
+
+                    {/* Role */}
+                    <div className="flex items-center justify-between text-[13px]">
+                      <div className="flex items-center gap-3">
+                        <div className="w-7 h-7 rounded-lg bg-[#FDECEF] text-[#8F1D35] flex items-center justify-center">
+                          <User className="w-3.5 h-3.5" />
+                        </div>
+                        <span className="text-[#6B5E62] font-normal">Role</span>
+                      </div>
+                      <span className="font-medium text-[#1F191B]">{profileData.role}</span>
+                    </div>
+
+                    {/* Department */}
+                    <div className="flex items-center justify-between text-[13px]">
+                      <div className="flex items-center gap-3">
+                        <div className="w-7 h-7 rounded-lg bg-[#FDECEF] text-[#8F1D35] flex items-center justify-center">
+                          <Building2 className="w-3.5 h-3.5" />
+                        </div>
+                        <span className="text-[#6B5E62] font-normal">Department</span>
+                      </div>
+                      <span className="font-medium text-[#1F191B]">{profileData.department}</span>
+                    </div>
+
+                    {/* Joining Date */}
+                    <div className="flex items-center justify-between text-[13px]">
+                      <div className="flex items-center gap-3">
+                        <div className="w-7 h-7 rounded-lg bg-[#FDECEF] text-[#8F1D35] flex items-center justify-center">
+                          <Calendar className="w-3.5 h-3.5" />
+                        </div>
+                        <span className="text-[#6B5E62] font-normal">Joining Date</span>
+                      </div>
+                      <span className="font-medium text-[#1F191B]">{profileData.joiningDate}</span>
+                    </div>
+                  </div>
+                </div>
+
               </div>
             </div>
           )}
@@ -843,45 +2688,631 @@ export const ReceptionistPortal = () => {
         </main>
       </div>
 
+      {/* ========================================================
+          MODALS
+         ======================================================== */}
+
+      {/* VIEW BOOKING DETAILS MODAL (MATCHING REFERENCE IMAGE 1 EXACTLY) */}
+              {viewBookingDetailsModal && (
+                <div 
+                  className="fixed inset-0 z-[100] bg-black/50 backdrop-blur-xs flex items-center justify-center p-4 animate-in fade-in duration-200"
+                  onClick={() => setViewBookingDetailsModal(null)}
+                >
+                  <div 
+                    className="bg-white rounded-2xl max-w-2xl w-full border border-[#FAE0E1] shadow-2xl overflow-hidden animate-in zoom-in-95 duration-150"
+                    onClick={(e) => e.stopPropagation()}
+                  >
+                    
+                    {/* Modal Header */}
+                    <div className="bg-[#AC1F3D] px-5 py-3.5 flex items-center justify-between text-white">
+                      <div className="flex items-center gap-2 font-hanken text-sm sm:text-base font-bold text-white">
+                        <Calendar className="w-4 h-4 text-white" />
+                        <span>View Booking Details</span>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => setViewBookingDetailsModal(null)}
+                        className="text-white/80 hover:text-white cursor-pointer transition-colors"
+                        aria-label="Close"
+                      >
+                        <X className="w-4 h-4" />
+                      </button>
+                    </div>
+
+                    {/* Modal Body */}
+                    <div className="p-5 sm:p-6 bg-white space-y-4">
+                      <div className="grid grid-cols-1 md:grid-cols-2 gap-4 sm:gap-5">
+                        
+                        {/* Left Column */}
+                        <div className="space-y-4 sm:space-y-5">
+                          
+                          {/* 1. Customer Details */}
+                          <div className="bg-[#FAE0E1]/30 rounded-xl p-4 border border-[#FAE0E1] space-y-2.5">
+                            <div className="flex items-center gap-2 text-sm font-bold text-[#2D2528] pb-1.5 border-b border-[#FAE0E1]/60">
+                              <User className="w-4 h-4 text-[#D94B68]" />
+                              <span>Customer Details</span>
+                            </div>
+                            <div className="space-y-2 text-[13px] sm:text-sm text-[#2D2528]">
+                              <div className="flex items-center">
+                                <span className="w-32 text-[#7A6E71] shrink-0 font-medium">Customer Name</span>
+                                <span className="text-[#7A6E71] mr-2">:</span>
+                                <span className="font-semibold">{viewBookingDetailsModal.customerName}</span>
+                              </div>
+                              <div className="flex items-center">
+                                <span className="w-32 text-[#7A6E71] shrink-0 font-medium">Email</span>
+                                <span className="text-[#7A6E71] mr-2">:</span>
+                                <span className="font-semibold text-xs sm:text-[13px] truncate">{viewBookingDetailsModal.email}</span>
+                              </div>
+                              <div className="flex items-center">
+                                <span className="w-32 text-[#7A6E71] shrink-0 font-medium">Contact Number</span>
+                                <span className="text-[#7A6E71] mr-2">:</span>
+                                <span className="font-semibold">{viewBookingDetailsModal.contactNumber}</span>
+                              </div>
+                            </div>
+                          </div>
+
+                          {/* 2. Payment Details */}
+                          <div className="bg-[#FAE0E1]/30 rounded-xl p-4 border border-[#FAE0E1] space-y-2.5">
+                            <div className="flex items-center gap-2 text-sm font-bold text-[#2D2528] pb-1.5 border-b border-[#FAE0E1]/60">
+                              <CreditCard className="w-4 h-4 text-[#D94B68]" />
+                              <span>Payment Details</span>
+                            </div>
+                            <div className="space-y-2 text-[13px] sm:text-sm text-[#2D2528]">
+                              <div className="flex items-center">
+                                <span className="w-32 text-[#7A6E71] shrink-0 font-medium">Payment Method</span>
+                                <span className="text-[#7A6E71] mr-2">:</span>
+                                <span className="font-semibold">{viewBookingDetailsModal.paymentMethod}</span>
+                              </div>
+                              <div className="flex items-center">
+                                <span className="w-32 text-[#7A6E71] shrink-0 font-medium">Total Amount</span>
+                                <span className="text-[#7A6E71] mr-2">:</span>
+                                <span className="font-bold text-[#8F1533] text-sm sm:text-base">{viewBookingDetailsModal.amount || '₹460'}</span>
+                              </div>
+                              <div className="flex items-center">
+                                <span className="w-32 text-[#7A6E71] shrink-0 font-medium">Payment Status</span>
+                                <span className="text-[#7A6E71] mr-2">:</span>
+                                <span>{renderPaymentStatusBadge(viewBookingDetailsModal.paymentStatus)}</span>
+                              </div>
+                              <div className="flex items-center">
+                                <span className="w-32 text-[#7A6E71] shrink-0 font-medium">Transaction ID</span>
+                                <span className="text-[#7A6E71] mr-2">:</span>
+                                <span className="font-hanken font-semibold text-xs sm:text-[13px] text-[#2D2528]">{viewBookingDetailsModal.transactionId || 'TXN123456789'}</span>
+                              </div>
+                            </div>
+                          </div>
+
+                        </div>
+
+                        {/* Right Column */}
+                        <div className="space-y-4 sm:space-y-5">
+                          
+                          {/* 3. Reservation Details */}
+                          <div className="bg-[#FAE0E1]/30 rounded-xl p-4 border border-[#FAE0E1] space-y-2.5">
+                            <div className="flex items-center gap-2 text-sm font-bold text-[#2D2528] pb-1.5 border-b border-[#FAE0E1]/60">
+                              <Calendar className="w-4 h-4 text-[#D94B68]" />
+                              <span>Reservation Details</span>
+                            </div>
+                            <div className="space-y-2 text-[13px] sm:text-sm text-[#2D2528]">
+                              <div className="flex items-center">
+                                <span className="w-32 text-[#7A6E71] shrink-0 font-medium">Booking ID</span>
+                                <span className="text-[#7A6E71] mr-2">:</span>
+                                <span className="font-hanken font-bold text-[#8F1533]">{viewBookingDetailsModal.id}</span>
+                              </div>
+                              <div className="flex items-center">
+                                <span className="w-32 text-[#7A6E71] shrink-0 font-medium">Booking Date</span>
+                                <span className="text-[#7A6E71] mr-2">:</span>
+                                <span className="font-semibold">{viewBookingDetailsModal.date}</span>
+                              </div>
+                              <div className="flex items-center">
+                                <span className="w-32 text-[#7A6E71] shrink-0 font-medium">Booking Time</span>
+                                <span className="text-[#7A6E71] mr-2">:</span>
+                                <span className="font-semibold">{viewBookingDetailsModal.time}</span>
+                              </div>
+                              <div className="flex items-center">
+                                <span className="w-32 text-[#7A6E71] shrink-0 font-medium">Number of Guests</span>
+                                <span className="text-[#7A6E71] mr-2">:</span>
+                                <span className="font-semibold">{viewBookingDetailsModal.guests}</span>
+                              </div>
+                              <div className="flex items-center">
+                                <span className="w-32 text-[#7A6E71] shrink-0 font-medium">Dining Type</span>
+                                <span className="text-[#7A6E71] mr-2">:</span>
+                                <span className="font-semibold">{viewBookingDetailsModal.diningType}</span>
+                              </div>
+                              <div className="flex items-center">
+                                <span className="w-32 text-[#7A6E71] shrink-0 font-medium">Table Number</span>
+                                <span className="text-[#7A6E71] mr-2">:</span>
+                                <span className="font-bold text-[#8F1533]">{viewBookingDetailsModal.tableNo}</span>
+                              </div>
+                              <div className="flex items-start">
+                                <span className="w-32 text-[#7A6E71] shrink-0 font-medium">Special Request</span>
+                                <span className="text-[#7A6E71] mr-2">:</span>
+                                <span className="font-semibold text-[#2D2528] leading-tight">{viewBookingDetailsModal.specialRequest || 'Birthday Celebration'}</span>
+                              </div>
+                            </div>
+                          </div>
+
+                          {/* 4. Booking Actions */}
+                          <div className="bg-[#FAE0E1]/30 rounded-xl p-4 border border-[#FAE0E1] space-y-3">
+                            <div className="flex items-center gap-2 text-sm font-bold text-[#2D2528] pb-1.5 border-b border-[#FAE0E1]/60">
+                              <Settings className="w-4 h-4 text-[#D94B68]" />
+                              <span>Booking Actions</span>
+                            </div>
+                            
+                            <div className="space-y-2.5">
+                              {/* Row 1 Actions: Check-in first, then Checkout */}
+                              <div className="grid grid-cols-2 gap-2.5">
+                                <button
+                                  type="button"
+                                  onClick={() => handleModalCheckIn(viewBookingDetailsModal)}
+                                  className="px-3.5 py-2 rounded-xl border border-emerald-600 text-emerald-700 bg-emerald-50/40 hover:bg-emerald-600 hover:text-white text-xs sm:text-sm font-semibold flex items-center justify-center gap-1.5 transition-colors cursor-pointer shadow-2xs"
+                                >
+                                  <LogIn className="w-4 h-4" />
+                                  <span>Check-in</span>
+                                </button>
+
+                                <button
+                                  type="button"
+                                  onClick={() => handleModalCheckout(viewBookingDetailsModal.id)}
+                                  className="px-3.5 py-2 rounded-xl border border-[#AC1F3D] text-[#8F1533] bg-[#FAE0E1]/30 hover:bg-[#AC1F3D] hover:text-white text-xs sm:text-sm font-semibold flex items-center justify-center gap-1.5 transition-colors cursor-pointer shadow-2xs"
+                                >
+                                  <LogOut className="w-4 h-4" />
+                                  <span>Checkout</span>
+                                </button>
+                              </div>
+
+                              {/* Row 2 Actions: Confirm Reservation, Reschedule, Cancel */}
+                              <div className="grid grid-cols-3 gap-2">
+                                <button
+                                  type="button"
+                                  onClick={() => handleModalConfirm(viewBookingDetailsModal.id)}
+                                  className="px-2 py-2 rounded-xl bg-[#AC1F3D] hover:bg-[#8F1533] text-white text-xs font-semibold flex items-center justify-center gap-1 transition-colors cursor-pointer shadow-xs whitespace-nowrap"
+                                  title="Confirm Reservation"
+                                >
+                                  <Check className="w-3.5 h-3.5 shrink-0" />
+                                  <span className="truncate">Confirm</span>
+                                </button>
+
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    const current = viewBookingDetailsModal;
+                                    setViewBookingDetailsModal(null);
+                                    setRescheduleBookingModal(current);
+                                  }}
+                                  className="px-2 py-2 rounded-xl border border-[#FAE0E1] hover:border-[#AC1F3D] text-[#2D2528] text-xs font-semibold flex items-center justify-center gap-1 transition-colors cursor-pointer"
+                                >
+                                  <Calendar className="w-3.5 h-3.5 text-[#D94B68] shrink-0" />
+                                  <span>Reschedule</span>
+                                </button>
+
+                                <button
+                                  type="button"
+                                  onClick={() => handleModalCancel(viewBookingDetailsModal.id)}
+                                  className="px-2 py-2 rounded-xl border border-[#FAE0E1] hover:border-red-500 hover:text-red-600 text-[#2D2528] text-xs font-semibold flex items-center justify-center gap-1 transition-colors cursor-pointer"
+                                >
+                                  <XCircle className="w-3.5 h-3.5 text-red-600 shrink-0" />
+                                  <span>Cancel</span>
+                                </button>
+                              </div>
+                            </div>
+                          </div>
+
+                        </div>
+
+                      </div>
+                    </div>
+
+                  </div>
+                </div>
+              )}
+
+              {/* Reschedule Booking Modal (Exact Match to User Reference Image) */}
+              {rescheduleBookingModal && (
+                <div 
+                  className="fixed inset-0 z-[100] bg-black/50 backdrop-blur-xs flex items-center justify-center p-4 animate-in fade-in duration-200"
+                  onClick={() => setRescheduleBookingModal(null)}
+                >
+                  <div 
+                    className="bg-white rounded-2xl max-w-lg w-full border border-[#FAE0E1] shadow-2xl overflow-hidden animate-in zoom-in-95 duration-150"
+                    onClick={(e) => e.stopPropagation()}
+                  >
+                    {/* Modal Header: Deep Berry Red with Calendar icon & Close X */}
+                    <div className="bg-[#AC1F3D] px-5 py-3.5 flex items-center justify-between text-white">
+                      <div className="flex items-center gap-2.5 font-hanken text-sm sm:text-base font-bold text-white tracking-wide">
+                        <Calendar className="w-4 h-4 text-white" />
+                        <span>Reschedule Reservation</span>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => setRescheduleBookingModal(null)}
+                        className="text-white/80 hover:text-white cursor-pointer transition-colors"
+                        aria-label="Close"
+                      >
+                        <X className="w-4 h-4" />
+                      </button>
+                    </div>
+
+                    {/* Modal Body */}
+                    <div className="p-5 space-y-4 bg-white">
+                      
+                      {/* Top Customer & Booking Summary Section */}
+                      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-[#FAE0E1]">
+                        {/* Customer Info */}
+                        <div className="flex items-center gap-3">
+                          <div className="w-8 h-8 rounded-full bg-[#FAE0E1] flex items-center justify-center text-[#8F1533] shrink-0">
+                            <User className="w-4 h-4 text-[#8F1533]" />
+                          </div>
+                          <div>
+                            <p className="text-xs sm:text-sm font-bold text-[#2D2528] leading-tight">
+                              {rescheduleBookingModal.customerName}
+                            </p>
+                            <p className="text-[11px] text-[#7A6E71] mt-0.5">
+                              {rescheduleBookingModal.contactNumber}
+                            </p>
+                          </div>
+                        </div>
+
+                        {/* Booking Details */}
+                        <div className="text-left sm:text-right pl-11 sm:pl-0 border-t sm:border-t-0 border-[#FAE0E1]/40 pt-2 sm:pt-0">
+                          <p className="text-xs font-semibold text-[#2D2528]">
+                            Booking ID: <span className="font-hanken text-[#8F1533] font-bold">{rescheduleBookingModal.id}</span>
+                          </p>
+                          <p className="text-[11px] text-[#7A6E71] mt-0.5">
+                            Current Time: <span className="font-medium text-[#2D2528]">{rescheduleBookingModal.time}</span>
+                          </p>
+                        </div>
+                      </div>
+
+                      {/* Date & Time Selectors */}
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                        {/* Select New Date */}
+                        <div>
+                          <label className="block text-xs font-semibold text-[#2D2528] mb-1.5">
+                            Select New Date
+                          </label>
+                          <div className="relative">
+                            <div className="flex items-center px-3.5 py-2.5 rounded-xl border border-[#FAE0E1] bg-white shadow-2xs hover:border-[#D94B68] transition-colors">
+                              <Calendar className="w-4 h-4 text-[#D94B68] mr-2.5 shrink-0" />
+                              <select
+                                value={rescheduleDate}
+                                onChange={(e) => setRescheduleDate(e.target.value)}
+                                className="w-full text-xs font-semibold text-[#2D2528] bg-transparent focus:outline-none cursor-pointer"
+                              >
+                                <option value="16 Nov 2026">16 Nov 2026</option>
+                                <option value="17 Nov 2026">17 Nov 2026</option>
+                                <option value="18 Nov 2026">18 Nov 2026</option>
+                                <option value="19 Nov 2026">19 Nov 2026</option>
+                                <option value="20 Nov 2026">20 Nov 2026</option>
+                              </select>
+                              <ChevronDown className="w-3.5 h-3.5 text-[#7A6E71] pointer-events-none shrink-0" />
+                            </div>
+                          </div>
+                        </div>
+
+                        {/* Select New Time */}
+                        <div>
+                          <label className="block text-xs font-semibold text-[#2D2528] mb-1.5">
+                            Select New Time
+                          </label>
+                          <div className="relative">
+                            <div className="flex items-center px-3.5 py-2.5 rounded-xl border border-[#FAE0E1] bg-white shadow-2xs hover:border-[#D94B68] transition-colors">
+                              <Clock className="w-4 h-4 text-[#D94B68] mr-2.5 shrink-0" />
+                              <select
+                                value={rescheduleTime}
+                                onChange={(e) => setRescheduleTime(e.target.value)}
+                                className="w-full text-xs font-semibold text-[#2D2528] bg-transparent focus:outline-none cursor-pointer"
+                              >
+                                <option value="06:00 PM">06:00 PM</option>
+                                <option value="06:30 PM">06:30 PM</option>
+                                <option value="07:00 PM">07:00 PM</option>
+                                <option value="07:30 PM">07:30 PM</option>
+                                <option value="08:00 PM">08:00 PM</option>
+                                <option value="08:30 PM">08:30 PM</option>
+                                <option value="09:00 PM">09:00 PM</option>
+                              </select>
+                              <ChevronDown className="w-3.5 h-3.5 text-[#7A6E71] pointer-events-none shrink-0" />
+                            </div>
+                          </div>
+                        </div>
+                      </div>
+
+                      {/* Number of Guests */}
+                      <div>
+                        <label className="block text-xs font-semibold text-[#2D2528] mb-1.5">
+                          Number of Guests
+                        </label>
+                        <div className="relative">
+                          <div className="flex items-center px-3.5 py-2.5 rounded-xl border border-[#FAE0E1] bg-white shadow-2xs hover:border-[#D94B68] transition-colors">
+                            <Users className="w-4 h-4 text-[#D94B68] mr-2.5 shrink-0" />
+                            <select
+                              value={rescheduleGuests}
+                              onChange={(e) => setRescheduleGuests(e.target.value)}
+                              className="w-full text-xs font-semibold text-[#2D2528] bg-transparent focus:outline-none cursor-pointer"
+                            >
+                              <option value="1">1</option>
+                              <option value="2">2</option>
+                              <option value="3">3</option>
+                              <option value="4">4</option>
+                              <option value="5">5</option>
+                              <option value="6">6</option>
+                              <option value="8">8</option>
+                            </select>
+                            <ChevronDown className="w-3.5 h-3.5 text-[#7A6E71] pointer-events-none shrink-0" />
+                          </div>
+                        </div>
+                      </div>
+
+                      {/* Alert Info Box (Matching Reference Image) */}
+                      <div className="p-3 sm:p-3.5 rounded-xl bg-[#FEF3EC] border border-[#FAD6C3] flex items-start gap-2.5">
+                        <AlertCircle className="w-4 h-4 text-[#AC1F3D] shrink-0 mt-0.5" />
+                        <p className="text-xs text-[#5C4538] leading-relaxed">
+                          This booking was 15 minutes late. You can reschedule it instead of cancelling.
+                        </p>
+                      </div>
+
+                      {/* Modal Footer: Cancel & Reschedule Booking Actions */}
+                      <div className="flex items-center justify-end gap-3 pt-2">
+                        <button
+                          type="button"
+                          onClick={() => setRescheduleBookingModal(null)}
+                          className="px-5 py-2 rounded-xl border border-[#FAE0E1] text-[#2D2528] text-xs font-semibold hover:bg-gray-50 transition-colors cursor-pointer"
+                        >
+                          Cancel
+                        </button>
+
+                        <button
+                          type="button"
+                          onClick={() => {
+                            handleModalReschedule(rescheduleBookingModal.id, rescheduleDate, rescheduleTime, rescheduleGuests);
+                          }}
+                          className="px-5 py-2 rounded-xl bg-[#AC1F3D] hover:bg-[#8F1533] text-white text-xs font-semibold flex items-center gap-1.5 transition-colors cursor-pointer shadow-xs"
+                        >
+                          <span>Reschedule Booking</span>
+                          <Check className="w-3.5 h-3.5 text-white" />
+                        </button>
+                      </div>
+
+                    </div>
+
+                  </div>
+                </div>
+              )}
+
+      {/* VIEW GUEST PROFILE MODAL */}
+              {selectedGuestProfile && (
+                <div 
+                  className="fixed inset-0 z-[100] bg-black/50 backdrop-blur-xs flex items-center justify-center p-4 animate-in fade-in duration-200"
+                  onClick={() => setSelectedGuestProfile(null)}
+                >
+                  <div 
+                    className="bg-white rounded-2xl max-w-xl w-full border border-[#FAE0E1] shadow-2xl overflow-hidden animate-in zoom-in-95 duration-150"
+                    onClick={(e) => e.stopPropagation()}
+                  >
+                    {/* Header */}
+                    <div className="bg-[#AC1F3D] px-6 py-4 flex items-center justify-between text-white">
+                      <div className="flex items-center gap-2.5 font-hanken text-base sm:text-lg font-bold text-white tracking-wide">
+                        <User className="w-5 h-5 text-white" />
+                        <span>Guest Profile Details</span>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => setSelectedGuestProfile(null)}
+                        className="text-white/80 hover:text-white cursor-pointer transition-colors p-1 rounded-lg hover:bg-white/10"
+                        aria-label="Close"
+                      >
+                        <X className="w-5 h-5" />
+                      </button>
+                    </div>
+
+                    {/* Body */}
+                    <div className="p-6 space-y-4">
+                      <div className="flex items-center gap-4 pb-4 border-b border-[#FAE0E1]">
+                        <div className="w-14 h-14 rounded-full bg-[#FAE0E1]/50 border border-[#FAE0E1] flex items-center justify-center text-[#8F1533] font-hanken font-bold text-xl shrink-0 shadow-2xs">
+                          {selectedGuestProfile.customerName.charAt(0)}
+                        </div>
+                        <div>
+                          <div className="flex items-center gap-2.5 flex-wrap">
+                            <h4 className="font-hanken font-bold text-lg sm:text-xl text-[#2D2528]">{selectedGuestProfile.customerName}</h4>
+                            <span className="font-hanken text-xs font-bold text-[#8F1533] bg-[#FAE0E1]/60 px-2.5 py-0.5 rounded-full border border-[#FAE0E1]">
+                              {selectedGuestProfile.id}
+                            </span>
+                          </div>
+                          <p className="text-[#7A6E71] text-xs sm:text-sm font-medium mt-1">{selectedGuestProfile.tier}</p>
+                        </div>
+                      </div>
+
+                      <div className="grid grid-cols-2 gap-4 bg-[#FAE0E1]/30 p-4 sm:p-5 rounded-2xl border border-[#FAE0E1]">
+                        <div>
+                          <span className="text-[#7A6E71] block text-xs font-medium mb-1">Contact Phone</span>
+                          <span className="font-semibold text-sm sm:text-base text-[#2D2528]">{selectedGuestProfile.phoneNumber}</span>
+                        </div>
+                        <div>
+                          <span className="text-[#7A6E71] block text-xs font-medium mb-1">Email Address</span>
+                          <span className="font-semibold text-sm sm:text-base text-[#2D2528] truncate block" title={selectedGuestProfile.email}>
+                            {selectedGuestProfile.email}
+                          </span>
+                        </div>
+                        <div>
+                          <span className="text-[#7A6E71] block text-xs font-medium mb-1">Total Visits</span>
+                          <span className="font-bold text-sm sm:text-base text-[#8F1533]">{selectedGuestProfile.totalVisits} dining visits</span>
+                        </div>
+                        <div>
+                          <span className="text-[#7A6E71] block text-xs font-medium mb-1">Last Visit</span>
+                          <span className="font-semibold text-sm sm:text-base text-[#2D2528]">{selectedGuestProfile.lastVisit}</span>
+                        </div>
+                      </div>
+
+                      <div className="space-y-3.5 bg-[#FAE0E1]/30 p-4 sm:p-5 rounded-2xl border border-[#FAE0E1]">
+                        <div>
+                          <span className="text-[#7A6E71] block text-xs font-medium mb-1">Preferred Seating</span>
+                          <span className="font-semibold text-sm sm:text-base text-[#2D2528]">{selectedGuestProfile.favoriteTable}</span>
+                        </div>
+                        <div>
+                          <span className="text-[#7A6E71] block text-xs font-medium mb-1">Lifetime Spend</span>
+                          <span className="font-bold text-sm sm:text-base text-emerald-700">{selectedGuestProfile.totalSpent}</span>
+                        </div>
+                        <div>
+                          <span className="text-[#7A6E71] block text-xs font-medium mb-1">Concierge Notes</span>
+                          <p className="font-medium text-sm sm:text-[15px] text-[#2D2528] leading-relaxed mt-1">{selectedGuestProfile.notes}</p>
+                        </div>
+                      </div>
+
+                      <button
+                        type="button"
+                        onClick={() => setSelectedGuestProfile(null)}
+                        className="w-full py-3 rounded-xl bg-[#AC1F3D] hover:bg-[#8F1533] text-white font-bold text-sm sm:text-base transition-colors cursor-pointer shadow-xs mt-2"
+                      >
+                        Close Profile
+                      </button>
+                    </div>
+
+                  </div>
+                </div>
+              )}
+      
+      {/* Table Details & Allocation Modal */}
+      {selectedTableDetails && (
+        <div 
+          className="fixed inset-0 z-[100] bg-black/50 backdrop-blur-xs flex items-center justify-center p-4 animate-in fade-in duration-200"
+          onClick={() => setSelectedTableDetails(null)}
+        >
+          <div 
+            className="bg-white rounded-2xl max-w-xl w-full border border-[#FAE0E1] shadow-2xl overflow-hidden animate-in zoom-in-95 duration-150"
+            onClick={(e) => e.stopPropagation()}
+          >
+            {/* Header */}
+            <div className="bg-[#AC1F3D] px-6 py-4 flex items-center justify-between text-white">
+              <div className="flex items-center gap-2.5 font-hanken text-base sm:text-lg font-bold text-white tracking-wide">
+                <TableWithChairsIcon className="w-5 h-5 text-white" />
+                <span>Table Details & Allocation • {selectedTableDetails.id}</span>
+              </div>
+              <button
+                type="button"
+                onClick={() => setSelectedTableDetails(null)}
+                className="text-white/80 hover:text-white cursor-pointer transition-colors p-1 rounded-lg hover:bg-white/10"
+                aria-label="Close"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            {/* Body */}
+            <div className="p-6 space-y-5 bg-white">
+              
+              {/* Quick Status Bar */}
+              <div className="flex items-center justify-between p-4 sm:p-5 rounded-2xl bg-[#FAE0E1]/30 border border-[#FAE0E1]">
+                <div>
+                  <p className="font-hanken font-bold text-base sm:text-lg text-[#2D2528]">{selectedTableDetails.id} ({selectedTableDetails.diningArea})</p>
+                  <p className="text-xs sm:text-sm text-[#7A6E71] font-medium mt-1">Capacity: {selectedTableDetails.capacity} Guests</p>
+                </div>
+                <div>
+                  <span className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs sm:text-sm font-bold shadow-2xs ${
+                    selectedTableDetails.status === 'Available' ? 'bg-[#DCFCE7] text-[#15803D]' :
+                    selectedTableDetails.status === 'Reserved' ? 'bg-[#FEF0E4] text-[#C2410C]' :
+                    selectedTableDetails.status === 'Occupied' ? 'bg-[#FDE8EC] text-[#B91C1C]' :
+                    'bg-[#E0F2FE] text-[#0369A1]'
+                  }`}>
+                    {selectedTableDetails.status}
+                  </span>
+                </div>
+              </div>
+
+              {/* Guest & Reservation Info */}
+              <div className="grid grid-cols-2 gap-4 p-4 sm:p-5 rounded-2xl bg-[#FAE0E1]/20 border border-[#FAE0E1]">
+                <div>
+                  <span className="text-[#7A6E71] block text-xs font-medium mb-1">Guest Name</span>
+                  <span className="font-bold text-[#2D2528] text-sm sm:text-base">{selectedTableDetails.guestName}</span>
+                </div>
+                <div>
+                  <span className="text-[#7A6E71] block text-xs font-medium mb-1">Assigned Waiter</span>
+                  <span className="font-bold text-[#8F1533] text-sm sm:text-base">{selectedTableDetails.assignedWaiter}</span>
+                </div>
+                <div>
+                  <span className="text-[#7A6E71] block text-xs font-medium mb-1">Booking ID</span>
+                  <span className="font-hanken font-bold text-[#8F1533] text-sm sm:text-base">{selectedTableDetails.bookingId}</span>
+                </div>
+                <div>
+                  <span className="text-[#7A6E71] block text-xs font-medium mb-1">Reservation ID</span>
+                  <span className="font-hanken font-semibold text-[#2D2528] text-sm sm:text-base">{selectedTableDetails.reservationId}</span>
+                </div>
+              </div>
+
+              {/* Quick Status Switcher */}
+              <div>
+                <label className="block text-xs sm:text-sm font-bold text-[#2D2528] mb-2.5">Change Table Status:</label>
+                <div className="grid grid-cols-4 gap-2.5">
+                  {['Available', 'Reserved', 'Occupied', 'Cleaning'].map((st) => (
+                    <button
+                      key={st}
+                      type="button"
+                      onClick={() => {
+                        setTablesList(prev => prev.map(t => t.id === selectedTableDetails.id ? { ...t, status: st } : t));
+                        setSelectedTableDetails(prev => ({ ...prev, status: st }));
+                      }}
+                      className={`py-2 px-2.5 rounded-xl text-xs sm:text-sm font-semibold border transition-all cursor-pointer ${
+                        selectedTableDetails.status === st
+                          ? 'bg-[#AC1F3D] text-white border-[#AC1F3D] shadow-xs'
+                          : 'border-[#FAE0E1] text-[#2D2528] hover:bg-[#FAE0E1]/30'
+                      }`}
+                    >
+                      {st}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              {/* Close Button */}
+              <button
+                type="button"
+                onClick={() => setSelectedTableDetails(null)}
+                className="w-full py-3 rounded-xl bg-[#AC1F3D] hover:bg-[#8F1533] text-white font-bold text-sm sm:text-base transition-colors cursor-pointer shadow-xs mt-2"
+              >
+                Done
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
       {/* Modal: View QR Voucher */}
       {viewVoucherModal && (
-        <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-center justify-center p-4">
-          <div className="bg-white rounded-3xl max-w-md w-full p-8 border border-[#E8DDD8] shadow-2xl text-center space-y-4">
-            <div className="flex justify-between items-center border-b border-[#E8DDD8] pb-2">
-              <span className="text-xs font-bold uppercase text-[#75696B]">Booking QR Code</span>
-              <button onClick={() => setViewVoucherModal(null)}><X className="w-5 h-5 text-[#75696B]" /></button>
+        <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4">
+          <div className="bg-white rounded-3xl max-w-md w-full p-6 sm:p-8 border border-[#FAE0E1] shadow-2xl text-center space-y-4 animate-in fade-in zoom-in-95 duration-150">
+            <div className="flex justify-between items-center border-b border-[#FAE0E1] pb-2">
+              <span className="text-xs font-bold uppercase tracking-wider text-[#8F1533]">Booking QR Voucher</span>
+              <button onClick={() => setViewVoucherModal(null)} className="cursor-pointer text-[#7A6E71] hover:text-[#2D2528]"><X className="w-5 h-5" /></button>
             </div>
-            <h3 className="font-serif text-2xl font-bold text-[#2D2528]">{viewVoucherModal.id}</h3>
-            <p className="text-xs text-[#75696B]">{viewVoucherModal.customerName} • {viewVoucherModal.guests}</p>
+            <h3 className="font-hanken text-2xl font-bold text-[#8F1533]">{viewVoucherModal.id}</h3>
+            <p className="text-xs text-[#7A6E71]">{viewVoucherModal.customerName} • {viewVoucherModal.guests}</p>
             
-            <div className="p-4 bg-[#F4EDE8] rounded-2xl border border-[#E8DDD8] flex justify-center">
+            <div className="p-4 bg-[#FAE0E1]/50 rounded-2xl border border-[#FAE0E1] flex justify-center">
               <img
                 src={getQrCodeUrl(viewVoucherModal.qrCode || viewVoucherModal.id)}
                 alt="Booking QR Code"
                 className="w-48 h-48 rounded-xl object-contain"
               />
             </div>
-            <p className="text-xs font-mono font-bold text-[#75696B]">{viewVoucherModal.qrCode}</p>
+            <p className="text-xs font-hanken font-bold text-[#8F1533]">{viewVoucherModal.qrCode || `${viewVoucherModal.id}-AURA-DINING`}</p>
           </div>
         </div>
       )}
 
       {/* Modal: New Reservation */}
       {newReservationModal && (
-        <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-center justify-center p-4">
-          <div className="bg-white rounded-3xl max-w-lg w-full p-8 border border-[#E8DDD8] shadow-2xl space-y-4">
-            <div className="flex justify-between items-center border-b border-[#E8DDD8] pb-2">
-              <h3 className="font-serif text-xl font-bold text-[#2D2528]">Log New Reservation</h3>
-              <button onClick={() => setNewReservationModal(false)}><X className="w-5 h-5 text-[#75696B]" /></button>
+        <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4">
+          <div className="bg-white rounded-3xl max-w-lg w-full p-6 sm:p-8 border border-[#FAE0E1] shadow-2xl space-y-4 animate-in fade-in zoom-in-95 duration-150">
+            <div className="flex justify-between items-center border-b border-[#FAE0E1] pb-2">
+              <h3 className="font-hanken text-xl font-bold text-[#8F1533]">Log New Reservation</h3>
+              <button onClick={() => setNewReservationModal(false)} className="cursor-pointer text-[#7A6E71] hover:text-[#2D2528]"><X className="w-5 h-5" /></button>
             </div>
-            <form onSubmit={handleCreateReservation} className="space-y-4 text-xs">
+            <form onSubmit={handleCreateReservation} className="space-y-3.5 text-xs">
               <Input label="Customer Full Name" id="r-name" value={resForm.customerName} onChange={e => setResForm({ ...resForm, customerName: e.target.value })} required />
               <Input label="Contact Mobile Number" id="r-phone" value={resForm.contactNumber} onChange={e => setResForm({ ...resForm, contactNumber: e.target.value })} required />
               <div className="grid grid-cols-2 gap-3">
                 <Input label="Date" id="r-date" type="date" value={resForm.date} onChange={e => setResForm({ ...resForm, date: e.target.value })} required />
                 <div className="space-y-1">
                   <label className="font-bold text-[#2D2528]">Time Slot</label>
-                  <select value={resForm.time} onChange={e => setResForm({ ...resForm, time: e.target.value })} className="w-full p-2.5 rounded-lg border border-[#E8DDD8]">
+                  <select value={resForm.time} onChange={e => setResForm({ ...resForm, time: e.target.value })} className="w-full p-2.5 rounded-xl border border-[#FAE0E1] bg-white">
                     <option>06:00 PM</option>
                     <option>06:30 PM</option>
                     <option>07:00 PM</option>
@@ -893,34 +3324,37 @@ export const ReceptionistPortal = () => {
               </div>
               <div className="space-y-1">
                 <label className="font-bold text-[#2D2528]">Party Size</label>
-                <select value={resForm.guests} onChange={e => setResForm({ ...resForm, guests: e.target.value })} className="w-full p-2.5 rounded-lg border border-[#E8DDD8]">
+                <select value={resForm.guests} onChange={e => setResForm({ ...resForm, guests: e.target.value })} className="w-full p-2.5 rounded-xl border border-[#FAE0E1] bg-white">
                   <option>2 People</option>
+                  <option>3 People</option>
                   <option>4 People</option>
                   <option>6 People</option>
                   <option>8 People</option>
                 </select>
               </div>
-              <Button type="submit" variant="primary" size="md" className="w-full">Save & Issue QR Code</Button>
+              <button type="submit" className="w-full py-2.5 rounded-xl bg-[#AC1F3D] hover:bg-[#8F1533] text-white font-semibold text-xs mt-2 cursor-pointer shadow-sm">
+                Save & Issue QR Code
+              </button>
             </form>
           </div>
         </div>
       )}
 
-      {/* Modal: New Walk-In */}
+      {/* Modal: Add Walk-In to Waitlist */}
       {newWaitModal && (
-        <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-center justify-center p-4">
-          <div className="bg-white rounded-3xl max-w-md w-full p-8 border border-[#E8DDD8] shadow-2xl space-y-4">
-            <div className="flex justify-between items-center border-b border-[#E8DDD8] pb-2">
-              <h3 className="font-serif text-xl font-bold text-[#2D2528]">Add Walk-In Guest to Waitlist</h3>
-              <button onClick={() => setNewWaitModal(false)}><X className="w-5 h-5 text-[#75696B]" /></button>
+        <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4">
+          <div className="bg-white rounded-3xl max-w-md w-full p-6 sm:p-8 border border-[#FAE0E1] shadow-2xl space-y-4 animate-in fade-in zoom-in-95 duration-150">
+            <div className="flex justify-between items-center border-b border-[#FAE0E1] pb-2">
+              <h3 className="font-hanken text-xl font-bold text-[#8F1533]">Add Walk-In Guest to Queue</h3>
+              <button onClick={() => setNewWaitModal(false)} className="cursor-pointer text-[#7A6E71] hover:text-[#2D2528]"><X className="w-5 h-5" /></button>
             </div>
-            <form onSubmit={handleAddWaitGuest} className="space-y-4 text-xs">
+            <form onSubmit={handleAddWaitGuest} className="space-y-3.5 text-xs">
               <Input label="Guest Name" id="w-name" value={waitForm.name} onChange={e => setWaitForm({ ...waitForm, name: e.target.value })} required />
               <Input label="Phone Number" id="w-phone" value={waitForm.phone} onChange={e => setWaitForm({ ...waitForm, phone: e.target.value })} required />
               <div className="grid grid-cols-2 gap-3">
                 <div className="space-y-1">
                   <label className="font-bold text-[#2D2528]">Party Size</label>
-                  <select value={waitForm.guests} onChange={e => setWaitForm({ ...waitForm, guests: e.target.value })} className="w-full p-2.5 rounded-lg border border-[#E8DDD8]">
+                  <select value={waitForm.guests} onChange={e => setWaitForm({ ...waitForm, guests: e.target.value })} className="w-full p-2.5 rounded-xl border border-[#FAE0E1] bg-white">
                     <option>2 People</option>
                     <option>4 People</option>
                     <option>6 People</option>
@@ -928,8 +3362,269 @@ export const ReceptionistPortal = () => {
                 </div>
                 <Input label="Est. Wait" id="w-time" value={waitForm.waitTime} onChange={e => setWaitForm({ ...waitForm, waitTime: e.target.value })} />
               </div>
-              <Button type="submit" variant="primary" size="md" className="w-full">Add to Queue</Button>
+              <button type="submit" className="w-full py-2.5 rounded-xl bg-[#AC1F3D] hover:bg-[#8F1533] text-white font-semibold text-xs mt-2 cursor-pointer shadow-sm">
+                Add to Queue
+              </button>
             </form>
+          </div>
+        </div>
+      )}
+
+      {/* EDIT PROFILE MODAL */}
+      {editProfileModalOpen && (
+        <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4">
+          <div className="bg-white rounded-2xl max-w-lg w-full p-6 border border-[#F0E6DE] shadow-2xl space-y-5 max-h-[90vh] overflow-y-auto">
+            <div className="flex justify-between items-center border-b border-[#F4EDE8] pb-4">
+              <div>
+                <span className="text-xs font-bold uppercase tracking-wider text-[#7A6E71]">Profile Settings</span>
+                <h3 className="font-hanken text-2xl font-bold text-[#541525]">
+                  Edit Profile
+                </h3>
+              </div>
+              <button
+                onClick={() => setEditProfileModalOpen(false)}
+                className="p-2 rounded-xl bg-[#FAF6F2] text-[#7A6E71] hover:bg-[#F0E6DE] cursor-pointer"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            <form onSubmit={handleSaveProfile} className="space-y-4 text-xs">
+              <div>
+                <label className="text-xs font-bold uppercase text-[#7A6E71] block mb-1">Full Name</label>
+                <input
+                  type="text"
+                  required
+                  value={editProfileForm.name}
+                  onChange={(e) => setEditProfileForm({ ...editProfileForm, name: e.target.value })}
+                  className="w-full p-2.5 rounded-xl border border-[#EFE5DE] text-xs font-semibold focus:ring-2 focus:ring-[#541525] focus:outline-hidden"
+                />
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label className="text-xs font-bold uppercase text-[#7A6E71] block mb-1">Email Address</label>
+                  <input
+                    type="email"
+                    required
+                    value={editProfileForm.email}
+                    onChange={(e) => setEditProfileForm({ ...editProfileForm, email: e.target.value })}
+                    className="w-full p-2.5 rounded-xl border border-[#EFE5DE] text-xs font-semibold focus:ring-2 focus:ring-[#541525] focus:outline-hidden"
+                  />
+                </div>
+                <div>
+                  <label className="text-xs font-bold uppercase text-[#7A6E71] block mb-1">Phone Number</label>
+                  <input
+                    type="text"
+                    required
+                    value={editProfileForm.phone}
+                    onChange={(e) => setEditProfileForm({ ...editProfileForm, phone: e.target.value })}
+                    className="w-full p-2.5 rounded-xl border border-[#EFE5DE] text-xs font-semibold focus:ring-2 focus:ring-[#541525] focus:outline-hidden"
+                  />
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label className="text-xs font-bold uppercase text-[#7A6E71] block mb-1">Gender</label>
+                  <select
+                    value={editProfileForm.gender}
+                    onChange={(e) => setEditProfileForm({ ...editProfileForm, gender: e.target.value })}
+                    className="w-full p-2.5 rounded-xl border border-[#EFE5DE] text-xs font-semibold bg-white focus:ring-2 focus:ring-[#541525] focus:outline-hidden"
+                  >
+                    <option value="Female">Female</option>
+                    <option value="Male">Male</option>
+                    <option value="Other">Other</option>
+                  </select>
+                </div>
+                <div>
+                  <label className="text-xs font-bold uppercase text-[#7A6E71] block mb-1">Date of Birth</label>
+                  <input
+                    type="text"
+                    placeholder="e.g. 18 Aug 1998"
+                    value={editProfileForm.dob}
+                    onChange={(e) => setEditProfileForm({ ...editProfileForm, dob: e.target.value })}
+                    className="w-full p-2.5 rounded-xl border border-[#EFE5DE] text-xs font-semibold focus:ring-2 focus:ring-[#541525] focus:outline-hidden"
+                  />
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label className="text-xs font-bold uppercase text-[#7A6E71] block mb-1">Location</label>
+                  <input
+                    type="text"
+                    value={editProfileForm.location}
+                    onChange={(e) => setEditProfileForm({ ...editProfileForm, location: e.target.value })}
+                    className="w-full p-2.5 rounded-xl border border-[#EFE5DE] text-xs font-semibold focus:ring-2 focus:ring-[#541525] focus:outline-hidden"
+                  />
+                </div>
+                <div>
+                  <label className="text-xs font-bold uppercase text-[#7A6E71] block mb-1">Department</label>
+                  <input
+                    type="text"
+                    value={editProfileForm.department}
+                    onChange={(e) => setEditProfileForm({ ...editProfileForm, department: e.target.value })}
+                    className="w-full p-2.5 rounded-xl border border-[#EFE5DE] text-xs font-semibold focus:ring-2 focus:ring-[#541525] focus:outline-hidden"
+                  />
+                </div>
+              </div>
+
+              <div className="flex justify-end gap-3 pt-3 border-t border-[#F4EDE8]">
+                <button
+                  type="button"
+                  onClick={() => setEditProfileModalOpen(false)}
+                  className="px-4 py-2.5 rounded-xl border border-[#EFE5DE] text-xs font-semibold text-[#7A6E71] hover:bg-[#FAF6F2] cursor-pointer"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  className="px-6 py-2.5 bg-[#541525] hover:bg-[#3D0F1B] text-white rounded-xl text-xs font-bold shadow-md cursor-pointer transition-colors"
+                >
+                  Save Profile
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* Hidden file input for Photo Upload */}
+      <input
+        ref={fileInputRef}
+        type="file"
+        accept="image/*"
+        onChange={handlePhotoUpload}
+        className="hidden"
+      />
+
+      {/* MANAGE PHOTO MODAL (MATCHING REFERENCE IMAGE EXACTLY) */}
+      {photoModalOpen && (
+        <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4">
+          <div className="bg-white rounded-2xl max-w-md w-full p-6 sm:p-7 border border-[#F0E6DE] shadow-2xl space-y-5 animate-in fade-in zoom-in-95 duration-150">
+            {/* Header */}
+            <div className="flex justify-between items-center border-b border-[#F4EDE8] pb-3">
+              <div>
+                <span className="text-xs font-bold uppercase tracking-wider text-[#7A6E71]">Profile Picture</span>
+                <h3 className="font-hanken text-2xl font-bold text-[#541525]">
+                  Manage Photo
+                </h3>
+              </div>
+              <button
+                onClick={() => {
+                  setPhotoModalOpen(false);
+                  setPhotoSuccessMsg('');
+                }}
+                className="p-2 rounded-xl bg-[#FAF6F2] text-[#7A6E71] hover:bg-[#F0E6DE] cursor-pointer transition-colors"
+                aria-label="Close modal"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            {/* Avatar Preview */}
+            <div className="flex flex-col items-center justify-center py-2 text-center">
+              <div className="relative group w-28 h-28 sm:w-32 sm:h-32 rounded-full border-4 border-[#FAF5F0] shadow-md overflow-hidden flex items-center justify-center mx-auto">
+                <img
+                  src={profileData.avatar}
+                  alt={profileData.name}
+                  className="w-full h-full rounded-full object-cover object-center transition-transform group-hover:scale-105"
+                />
+                <button
+                  type="button"
+                  onClick={() => fileInputRef.current?.click()}
+                  className="absolute inset-0 rounded-full bg-black/40 hover:bg-black/55 text-white flex flex-col items-center justify-center transition-all cursor-pointer"
+                  title="Click to choose a file"
+                >
+                  <Camera className="w-6 h-6 mb-1 text-white" />
+                  <span className="text-[11px] font-semibold text-white tracking-wide">Change Photo</span>
+                </button>
+              </div>
+
+              <h4 className="mt-3 text-base font-bold text-[#1F191B]">
+                {profileData.name}
+              </h4>
+              <p className="text-xs text-[#7A6E71]">
+                {profileData.role} • {profileData.department}
+              </p>
+
+              {photoSuccessMsg && (
+                <div className="mt-2.5 text-xs font-semibold text-emerald-800 bg-emerald-50 px-3.5 py-1 rounded-full border border-emerald-200 flex items-center gap-1.5 shadow-2xs">
+                  <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
+                  <span>{photoSuccessMsg}</span>
+                </div>
+              )}
+            </div>
+
+            {/* Actions: Upload New & Delete/Remove */}
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
+              <button
+                type="button"
+                onClick={() => fileInputRef.current?.click()}
+                className="w-full py-2.5 px-4 bg-[#541525] hover:bg-[#3D0F1B] text-white rounded-xl text-xs font-bold shadow-xs flex items-center justify-center gap-2 cursor-pointer transition-colors active:scale-98"
+              >
+                <Upload className="w-4 h-4" />
+                <span>Upload New</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={handleDeletePhoto}
+                className="w-full py-2.5 px-4 bg-white hover:bg-red-50 text-red-600 border border-red-200 rounded-xl text-xs font-bold shadow-xs flex items-center justify-center gap-2 cursor-pointer transition-colors active:scale-98"
+              >
+                <Trash2 className="w-4 h-4" />
+                <span>Remove Photo</span>
+              </button>
+            </div>
+
+            {/* Quick Preset Avatars */}
+            <div className="pt-3 border-t border-[#F4EDE8] space-y-2.5">
+              <div className="flex items-center justify-between">
+                <p className="text-xs font-bold text-[#7A6E71] uppercase tracking-wider">
+                  Or Pick a Preset Avatar:
+                </p>
+                <span className="text-[10px] text-[#A89A95]">Click to apply</span>
+              </div>
+              <div className="grid grid-cols-6 gap-2 pt-1 items-center justify-items-center">
+                {PRESET_AVATARS.map((av) => (
+                  <button
+                    key={av.id}
+                    type="button"
+                    onClick={() => updateProfileAvatar(av.url)}
+                    title={av.label}
+                    className={`w-12 h-12 rounded-full p-0.5 border-2 transition-all cursor-pointer hover:scale-105 active:scale-95 flex items-center justify-center shrink-0 aspect-square ${
+                      profileData.avatar === av.url
+                        ? 'border-[#541525] shadow-md ring-2 ring-[#541525]/30 bg-[#FAF5F0]'
+                        : 'border-transparent hover:border-[#D1C2BA]'
+                    }`}
+                  >
+                    <img
+                      src={av.url}
+                      alt={av.label}
+                      className="w-full h-full rounded-full object-cover object-center"
+                    />
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            {/* Footer Done */}
+            <div className="pt-3 border-t border-[#F4EDE8] flex items-center justify-between">
+              <span className="text-[11px] text-[#A89A95]">
+                PNG, JPG or WEBP up to 5MB
+              </span>
+              <button
+                type="button"
+                onClick={() => {
+                  setPhotoModalOpen(false);
+                  setPhotoSuccessMsg('');
+                }}
+                className="px-6 py-2 bg-[#541525] hover:bg-[#3D0F1B] text-white rounded-xl text-xs font-bold shadow-xs cursor-pointer transition-colors"
+              >
+                Done
+              </button>
+            </div>
           </div>
         </div>
       )}

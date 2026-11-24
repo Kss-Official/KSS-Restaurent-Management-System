@@ -7,7 +7,6 @@ import {
   Calendar, 
   ShoppingBag, 
   Navigation, 
-  Receipt, 
   User, 
   ChevronRight,
   Check
@@ -30,7 +29,6 @@ export const CustomerPortalFlowBar = ({ currentStep: manualStep }) => {
     { id: 'book-table', label: 'Table Booking', path: '/book-table', icon: Calendar },
     { id: 'orders', label: 'My Orders', path: '/customer/orders', icon: ShoppingBag },
     { id: 'tracking', label: 'Order Tracking', path: '/customer/order-tracking', icon: Navigation },
-    { id: 'invoice', label: 'Payment & Invoice', path: '/customer/invoice', icon: Receipt },
     { id: 'profile', label: 'My Profile', path: '/customer/profile', icon: User },
   ];
 
@@ -44,7 +42,6 @@ export const CustomerPortalFlowBar = ({ currentStep: manualStep }) => {
     if (p.startsWith('/book-table') || p.startsWith('/reserve')) return 'book-table';
     if (p.startsWith('/customer/orders') || p === '/orders') return 'orders';
     if (p.startsWith('/customer/order-tracking') || p.startsWith('/order-tracking')) return 'tracking';
-    if (p.startsWith('/customer/invoice') || p.startsWith('/invoice')) return 'invoice';
     if (p.startsWith('/customer/profile') || p === '/profile') return 'profile';
     return '';
   };
@@ -64,7 +61,7 @@ export const CustomerPortalFlowBar = ({ currentStep: manualStep }) => {
           </span>
           <span className="text-white/40 text-xs hidden sm:inline">•</span>
           <span className="text-white/70 text-xs hidden sm:inline font-medium">
-            Simple 8-Step Dining Experience
+            Simple 7-Step Dining Experience
           </span>
         </div>
 

@@ -3,6 +3,7 @@ import { Link, useNavigate } from 'react-router-dom';
 import { useAuth } from '../../hooks/useAuth';
 import { useAppStore } from '../../store/store';
 import { formatCurrency } from '../../utils/helpers';
+import { allTables } from '../../data/restaurantTables';
 import Button from '../../components/common/Button';
 import Input from '../../components/common/Input';
 import { 
@@ -17,7 +18,8 @@ import {
   AlertCircle,
   UtensilsCrossed,
   ShieldCheck,
-  Send
+  Send,
+  QrCode
 } from 'lucide-react';
 
 export const CartPage = () => {
@@ -39,7 +41,9 @@ export const CartPage = () => {
 
   const [couponInput, setCouponInput] = useState('');
   const [couponError, setCouponError] = useState('');
-  const [selectedTable, setSelectedTable] = useState(2);
+  const [selectedTable, setSelectedTable] = useState(() => {
+    return sessionStorage.getItem('lunar_active_table') || 'T01';
+  });
   const [orderNotes, setOrderNotes] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
 
@@ -90,13 +94,21 @@ export const CartPage = () => {
     setIsSubmitting(true);
 
     setTimeout(() => {
-      // Find active session for selected table
-      const activeSession = sessions.find(s => s.tableNumber === Number(selectedTable) && s.status === 'Active');
+      const cleanSelected = String(selectedTable).replace(/^Table\s*/i, '').trim();
+      // Find active session for selected table or current user
+      const activeSession = sessions.find(s => 
+        s.status === 'Active' && (
+          s.tableNumber === cleanSelected || 
+          s.tableId === cleanSelected || 
+          String(s.tableNumber) === cleanSelected.replace(/^T0?/, '') ||
+          (currentUser?.name && s.guestName?.toLowerCase() === currentUser.name.toLowerCase())
+        )
+      );
       const sessionId = activeSession ? activeSession.sessionId : '000001';
 
       const orderId = placeOrder({
         sessionId,
-        tableNumber: Number(selectedTable),
+        tableNumber: cleanSelected,
         items: cart.map(item => ({
           id: item.id,
           name: item.name,
@@ -104,10 +116,11 @@ export const CartPage = () => {
           qty: item.qty,
           notes: orderNotes
         })),
-        placedBy: currentUser ? `Customer (${currentUser.name})` : 'Dine-In Customer',
-        waiter: 'Julian Vance'
+        placedBy: currentUser ? `Customer (${currentUser.name})` : 'Customer (Sophia Montgomery)',
+        waiter: activeSession?.waiter || 'Julian Vance'
       });
 
+      sessionStorage.setItem('lunar_active_table', cleanSelected);
       clearCart();
       setIsSubmitting(false);
       navigate('/customer/orders');
@@ -248,7 +261,12 @@ export const CartPage = () => {
               
               {/* Table Selection Card */}
               <div className="bg-white rounded-3xl p-6 border border-[#E8DDD8] shadow-sm space-y-4">
-                <h3 className="font-serif text-lg font-bold text-[#2D2528]">Table Delivery Details</h3>
+                <div className="flex items-center justify-between">
+                  <h3 className="font-serif text-lg font-bold text-[#2D2528]">Table Delivery Details</h3>
+                  <span className="flex items-center gap-1 text-[11px] font-bold text-[#4C1824] bg-[#4C1824]/10 px-2.5 py-0.5 rounded-full">
+                    <QrCode className="w-3 h-3" /> Seated: Table {selectedTable}
+                  </span>
+                </div>
                 
                 <div>
                   <label className="text-xs font-bold uppercase text-[#75696B] block mb-1">
@@ -256,12 +274,15 @@ export const CartPage = () => {
                   </label>
                   <select
                     value={selectedTable}
-                    onChange={(e) => setSelectedTable(Number(e.target.value))}
+                    onChange={(e) => {
+                      setSelectedTable(e.target.value);
+                      sessionStorage.setItem('lunar_active_table', e.target.value);
+                    }}
                     className="w-full p-3 rounded-xl border border-[#E8DDD8] bg-[#F4EDE8] text-xs font-bold text-[#2D2528] focus:ring-2 focus:ring-[#B66A79]"
                   >
-                    {tables.map(t => (
-                      <option key={t.id} value={t.number}>
-                        Table {t.number} ({t.status}) {t.activeSessionId ? `[Session #${t.activeSessionId}]` : ''}
+                    {allTables.map(t => (
+                      <option key={t.id} value={t.id}>
+                        {t.name} ({t.type} • {t.area} • {t.hall})
                       </option>
                     ))}
                   </select>

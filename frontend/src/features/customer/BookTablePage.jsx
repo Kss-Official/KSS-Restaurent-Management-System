@@ -3919,7 +3919,7 @@ export const BookTablePage = () => {
             {/* Bottom Action Buttons in Step 4: Full Connection into Next Flow Steps */}
             <div className="mt-8 flex flex-wrap items-center justify-center gap-3">
               <Link
-                to="/menu"
+                to={`/menu?table=${currentTableObj?.id || 'T01'}`}
                 className="bg-[#FABE24] hover:bg-[#E5AC20] text-[#2B181C] font-bold text-xs sm:text-sm px-6 py-3.5 rounded-full shadow-md hover:shadow-xl transition-all flex items-center gap-2 cursor-pointer hover:scale-105 active:scale-95"
               >
                 <UtensilsCrossed className="w-4 h-4 text-[#2B181C]" />
