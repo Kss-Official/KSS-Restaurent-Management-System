@@ -2,7 +2,7 @@ import { useAppStore } from '../store/store';
 import { ROLES } from '../utils/constants';
 
 export const useAuth = () => {
-  const { currentUser, login, logout } = useAppStore();
+  const { currentUser, login, logout, updateUserProfile } = useAppStore();
 
   const isAuthenticated = Boolean(currentUser);
   const isCustomer = currentUser?.role === ROLES.CUSTOMER;
@@ -25,7 +25,8 @@ export const useAuth = () => {
     isStaff,
     role: currentUser?.role || null,
     login,
-    logout
+    logout,
+    updateUserProfile
   };
 };
 

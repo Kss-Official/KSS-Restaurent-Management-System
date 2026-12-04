@@ -24,7 +24,7 @@ import {
   Maximize2
 } from 'lucide-react';
 
-export const TableManagementAdmin = () => {
+export const TableManagementAdmin = ({ initialSubTab = 'tables' }) => {
   const { 
     getTableSections, saveTableSections,
     getTableTypes, saveTableTypes,
@@ -32,7 +32,7 @@ export const TableManagementAdmin = () => {
   } = useAdminDatabase();
   const { tables = [], setTables } = useAppStore();
 
-  const [activeSubTab, setActiveSubTab] = useState('tables'); // 'tables', 'sections', 'types', 'combinations'
+  const [activeSubTab, setActiveSubTab] = useState(initialSubTab); // 'tables', 'sections', 'types', 'combinations'
 
   // Persistent States
   const [tableList, setTableList] = useState(() => tables.length ? tables : [

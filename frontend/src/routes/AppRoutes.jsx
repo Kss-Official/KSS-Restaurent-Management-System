@@ -1,5 +1,5 @@
-import React from 'react';
-import { Routes, Route, Outlet, useLocation } from 'react-router-dom';
+import React, { useEffect } from 'react';
+import { Routes, Route, Outlet, useLocation, Navigate } from 'react-router-dom';
 import Navbar from '../components/layout/Navbar';
 import Footer from '../components/layout/Footer';
 import ProtectedRoute from './ProtectedRoute';
@@ -12,6 +12,7 @@ import ServicesPage from '../features/public/ServicesPage';
 import MenuPage from '../features/public/MenuPage';
 import ContactPage from '../features/public/ContactPage';
 import BlogsPage from '../features/public/BlogsPage';
+import TableQRCodesPage from '../features/public/TableQRCodesPage';
 
 // Auth Pages
 import LoginPage from '../features/auth/LoginPage';
@@ -23,7 +24,6 @@ import ProfilePage from '../features/customer/ProfilePage';
 import CustomerBookingsPage from '../features/customer/CustomerBookingsPage';
 import CustomerOrdersPage from '../features/customer/CustomerOrdersPage';
 import OrderTrackingPage from '../features/customer/OrderTrackingPage';
-import PaymentInvoicePage from '../features/customer/PaymentInvoicePage';
 import CartPage from '../features/customer/CartPage';
 import OffersPage from '../features/customer/OffersPage';
 import WishlistPage from '../features/customer/WishlistPage';
@@ -48,6 +48,10 @@ const PublicLayout = () => {
   // Pages with full-bleed top hero banner under the floating glass navbar
   const isFullBleedHero = location.pathname === '/' || location.pathname === '/menu' || location.pathname === '/about' || location.pathname === '/reviews' || location.pathname === '/blogs';
   const isReservationPage = location.pathname === '/book-table' || location.pathname === '/reserve' || location.pathname === '/customer/book-table';
+
+  useEffect(() => {
+    window.scrollTo({ top: 0, behavior: 'instant' });
+  }, [location.pathname]);
 
   return (
     <div className="min-h-screen flex flex-col bg-[#FAF7F2]">
@@ -75,6 +79,8 @@ export const AppRoutes = () => {
         <Route path="/menu" element={<MenuPage />} />
         <Route path="/contact" element={<ContactPage />} />
         <Route path="/blogs" element={<BlogsPage />} />
+        <Route path="/qr" element={<TableQRCodesPage />} />
+        <Route path="/table-qr" element={<TableQRCodesPage />} />
 
         {/* Reservation Routes (Protected for Customer & Admin) */}
         <Route
@@ -113,7 +119,7 @@ export const AppRoutes = () => {
         <Route
           path="/customer/profile"
           element={
-            <ProtectedRoute allowedRoles={[ROLES.CUSTOMER, ROLES.ADMIN]}>
+            <ProtectedRoute allowedRoles={Object.values(ROLES)}>
               <ProfilePage />
             </ProtectedRoute>
           }
@@ -128,14 +134,6 @@ export const AppRoutes = () => {
         />
         <Route
           path="/customer/orders"
-          element={
-            <ProtectedRoute allowedRoles={[ROLES.CUSTOMER, ROLES.ADMIN]}>
-              <CustomerOrdersPage />
-            </ProtectedRoute>
-          }
-        />
-        <Route
-          path="/orders"
           element={
             <ProtectedRoute allowedRoles={[ROLES.CUSTOMER, ROLES.ADMIN]}>
               <CustomerOrdersPage />
@@ -160,27 +158,11 @@ export const AppRoutes = () => {
         />
         <Route
           path="/customer/invoice"
-          element={
-            <ProtectedRoute allowedRoles={[ROLES.CUSTOMER, ROLES.ADMIN]}>
-              <PaymentInvoicePage />
-            </ProtectedRoute>
-          }
+          element={<Navigate to="/customer/orders" replace />}
         />
         <Route
           path="/invoice"
-          element={
-            <ProtectedRoute allowedRoles={[ROLES.CUSTOMER, ROLES.ADMIN]}>
-              <PaymentInvoicePage />
-            </ProtectedRoute>
-          }
-        />
-        <Route
-          path="/profile"
-          element={
-            <ProtectedRoute allowedRoles={[ROLES.CUSTOMER, ROLES.ADMIN]}>
-              <ProfilePage />
-            </ProtectedRoute>
-          }
+          element={<Navigate to="/customer/orders" replace />}
         />
         <Route
           path="/customer/cart"

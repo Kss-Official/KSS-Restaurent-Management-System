@@ -13,6 +13,7 @@ import {
   INITIAL_INVENTORY 
 } from '../utils/constants';
 import { getStoredItem, setStoredItem, generateBookingId, generateSessionId, getQrCodeUrl } from '../utils/helpers';
+import { clearAllOrderFlowStorage } from '../utils/orderFlowStorage';
 
 // Preset credentials for instant testing across all 6 portals
 export const DEMO_USERS = {
@@ -143,29 +144,44 @@ export const AppProvider = ({ children }) => {
   useEffect(() => { setStoredItem('aura_applied_coupon', appliedCoupon); }, [appliedCoupon]);
   useEffect(() => { setStoredItem('aura_notifications', notifications); }, [notifications]);
 
+  const clearMenuOrderDraftState = () => {
+    clearAllOrderFlowStorage();
+  };
+
   // Auth Functions
   const login = (role, customData = null) => {
     let user;
+    const baseUser = DEMO_USERS[role] || (role === ROLES.CUSTOMER ? DEMO_USERS.customer : { role });
     if (customData) {
       user = {
-        id: "cust-" + Date.now(),
-        role: ROLES.CUSTOMER,
-        avatar: "https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=300&q=80",
-        memberSince: "Nov 2026",
-        tier: "Silver Guest",
+        ...baseUser,
+        id: role !== ROLES.CUSTOMER ? `${role}-${Date.now()}` : ("cust-" + Date.now()),
+        role: role || customData.role || ROLES.CUSTOMER,
         ...customData
       };
+      if (user.role === ROLES.CUSTOMER && !user.tier) {
+        user.tier = "Silver Guest";
+      }
     } else if (DEMO_USERS[role]) {
       user = DEMO_USERS[role];
     } else {
-      user = DEMO_USERS.customer;
+      user = { ...DEMO_USERS.customer, role: role || ROLES.CUSTOMER };
     }
+    // Never auto-add menu items, cart items, or active table QR sessions on login
+    clearMenuOrderDraftState();
+    setCart([]);
     setCurrentUser(user);
     return user;
   };
 
   const logout = () => {
+    clearMenuOrderDraftState();
+    setCart([]);
     setCurrentUser(null);
+  };
+
+  const updateUserProfile = (updates = {}) => {
+    setCurrentUser((prev) => (prev ? { ...prev, ...updates } : prev));
   };
 
   // TABLE LIFECYCLE: Available -> Reserved -> Occupied -> Cleaning -> Available
@@ -189,11 +205,12 @@ export const AppProvider = ({ children }) => {
   // CHECK-IN & 6-DIGIT TABLE SESSION GENERATION
   const startTableSession = ({ tableNumber, guestName, guestPhone, partySize, reservationId = null, advancePaid = 0 }) => {
     const newSessionId = generateSessionId(sessions.length);
-    const tableId = `T-${String(tableNumber).padStart(2, '0')}`;
+    const cleanTableNum = String(tableNumber).replace(/^Table\s*/i, '').trim();
+    const tableId = cleanTableNum.startsWith('T') ? cleanTableNum : `T${String(cleanTableNum).padStart(2, '0')}`;
 
     const newSession = {
       sessionId: newSessionId,
-      tableNumber,
+      tableNumber: cleanTableNum,
       tableId,
       reservationId,
       guestName,
@@ -202,7 +219,7 @@ export const AppProvider = ({ children }) => {
       checkInTime: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
       checkOutTime: null,
       status: "Active",
-      waiter: tables.find(t => t.number === tableNumber)?.waiter || "Julian Vance",
+      waiter: tables.find(t => t.number === cleanTableNum || t.id === tableId || t.id === cleanTableNum)?.waiter || "Julian Vance",
       orders: [],
       advancePayment: Number(advancePaid) || 0,
       subtotal: 0,
@@ -218,23 +235,30 @@ export const AppProvider = ({ children }) => {
     setSessions(prev => [newSession, ...prev]);
 
     // Update Table to Occupied with activeSessionId
-    setTables(prev => prev.map(t => t.number === tableNumber ? {
-      ...t,
-      status: "Occupied",
-      activeSessionId: newSessionId
-    } : t));
+    setTables(prev => prev.map(t => {
+      const match = t.number === cleanTableNum || 
+                    t.number === parseInt(cleanTableNum.replace(/^T0?/, ''), 10) ||
+                    t.id === tableId || 
+                    t.id === cleanTableNum ||
+                    t.id === `T-${cleanTableNum.padStart(2, '0')}`;
+      return match ? {
+        ...t,
+        status: "Occupied",
+        activeSessionId: newSessionId
+      } : t;
+    }));
 
     // Update Reservation status if linked
     if (reservationId) {
-      setBookings(prev => prev.map(b => b.id === reservationId ? {
+      setBookings(prev => prev.map(b => (b.id === reservationId || b.bookingRef === reservationId) ? {
         ...b,
         status: "Checked-In",
         sessionId: newSessionId,
-        tableNo: `Table ${tableNumber}`
+        tableNo: `Table ${cleanTableNum}`
       } : b));
     }
 
-    addNotification("Guest Checked-In", `${guestName} seated at Table ${tableNumber}. Session ID: ${newSessionId}`);
+    addNotification("Guest Checked-In", `${guestName} seated at Table ${cleanTableNum}. Session ID: #${newSessionId}`);
     return newSessionId;
   };
 
@@ -282,12 +306,13 @@ export const AppProvider = ({ children }) => {
   const placeOrder = ({ sessionId, tableNumber, items, placedBy = "Customer", waiter = "Julian Vance" }) => {
     const orderId = "ORD-" + Math.floor(100 + Math.random() * 900);
     const kotId = "KOT-" + Math.floor(100 + Math.random() * 900);
+    const cleanTableNum = String(tableNumber).replace(/^Table\s*/i, '').trim();
 
     const newOrder = {
       id: orderId,
       kotId,
       sessionId,
-      tableNumber,
+      tableNumber: cleanTableNum,
       waiter,
       placedBy,
       time: "Just now",
@@ -327,7 +352,7 @@ export const AppProvider = ({ children }) => {
       return s;
     }));
 
-    addNotification("New Kitchen Order", `Order #${orderId} (${kotId}) received for Table ${tableNumber} (Session #${sessionId}).`);
+    addNotification("New Kitchen Order", `Order #${orderId} (${kotId}) received for Table ${cleanTableNum} (Session #${sessionId}).`);
     return orderId;
   };
 
@@ -341,6 +366,52 @@ export const AppProvider = ({ children }) => {
     if (newStatus === 'Ready to Serve') {
       addNotification("Order Ready!", `Dishes for Order #${orderId} are ready at the pass!`);
     }
+  };
+
+  const deleteOrder = (orderId) => {
+    setOrders(prev => prev.filter(ord => ord.id !== orderId));
+    addNotification("Order Removed", `Order #${orderId} has been deleted.`);
+  };
+
+  const updateOrderItems = (orderId, newItems) => {
+    const formattedItems = newItems.map(item => ({
+      id: item.id,
+      name: item.name,
+      price: item.price,
+      qty: item.qty || 1,
+      notes: item.notes || "",
+      customizations: item.customizations || ""
+    }));
+
+    setOrders(prev => {
+      const targetOrder = prev.find(o => o.id === orderId);
+      if (!targetOrder) return prev;
+
+      const oldSum = (targetOrder.items || []).reduce((sum, it) => sum + ((it.price || 0) * (it.qty || 1)), 0);
+      const newSum = formattedItems.reduce((sum, it) => sum + ((it.price || 0) * (it.qty || 1)), 0);
+      const diff = newSum - oldSum;
+
+      if (diff !== 0 && targetOrder.sessionId) {
+        setSessions(sPrev => sPrev.map(s => {
+          if (s.sessionId === targetOrder.sessionId) {
+            const newSubtotal = Math.max(0, s.subtotal + diff);
+            const newTax = Number((newSubtotal * 0.09).toFixed(2));
+            const newService = Number((newSubtotal * 0.10).toFixed(2));
+            const grandTotal = Number((newSubtotal + newTax + newService - s.advancePayment).toFixed(2));
+            return {
+              ...s,
+              subtotal: newSubtotal,
+              tax: newTax,
+              serviceCharge: newService,
+              total: Math.max(0, grandTotal)
+            };
+          }
+          return s;
+        }));
+      }
+
+      return prev.map(ord => ord.id === orderId ? { ...ord, items: formattedItems } : ord);
+    });
   };
 
   // RESERVATION BOOKINGS
@@ -451,6 +522,7 @@ export const AppProvider = ({ children }) => {
     currentUser,
     login,
     logout,
+    updateUserProfile,
 
     // Tables
     tables,
@@ -471,7 +543,9 @@ export const AppProvider = ({ children }) => {
     // Orders
     orders,
     placeOrder,
+    updateOrderItems,
     updateOrderStatus,
+    deleteOrder,
 
     // Menu
     menuItems,

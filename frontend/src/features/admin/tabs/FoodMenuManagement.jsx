@@ -23,7 +23,7 @@ import {
   Image as ImageIcon
 } from 'lucide-react';
 
-export const FoodMenuManagement = () => {
+export const FoodMenuManagement = ({ initialSubTab = 'food-master' }) => {
   const { 
     getFoodMaster, saveFoodMaster, 
     getCategories, saveCategories, 
@@ -31,7 +31,7 @@ export const FoodMenuManagement = () => {
     getKitchenStations
   } = useAdminDatabase();
 
-  const [activeSubTab, setActiveSubTab] = useState('food-master'); // 'food-master', 'categories', 'menus'
+  const [activeSubTab, setActiveSubTab] = useState(initialSubTab); // 'food-master', 'categories', 'menus'
   
   // States loaded from persistent store
   const [foodItems, setFoodItems] = useState(() => getFoodMaster());
