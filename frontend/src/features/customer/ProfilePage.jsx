@@ -1,4 +1,4 @@
-import React, { useState, useRef } from 'react';
+import React, { useState, useRef, useEffect } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useAuth } from '../../hooks/useAuth';
 import CustomerNavTabs from '../../components/layout/CustomerNavTabs';
@@ -21,7 +21,7 @@ import {
 } from 'lucide-react';
 
 export const ProfilePage = () => {
-  const { currentUser, login, logout } = useAuth();
+  const { currentUser, logout, updateUserProfile } = useAuth();
   const navigate = useNavigate();
 
   const [isEditing, setIsEditing] = useState(false);
@@ -35,14 +35,22 @@ export const ProfilePage = () => {
 
   const fileInputRef = useRef(null);
 
+  useEffect(() => {
+    if (currentUser) {
+      if (currentUser.name) setName(currentUser.name);
+      if (currentUser.email) setEmail(currentUser.email);
+      if (currentUser.phone) setPhone(currentUser.phone);
+      if (currentUser.avatar) setAvatar(currentUser.avatar);
+    }
+  }, [currentUser]);
+
   const handleAvatarChange = (e) => {
     const file = e.target.files?.[0];
     if (file) {
       const reader = new FileReader();
       reader.onloadend = () => {
         setAvatar(reader.result);
-        login('customer', {
-          ...currentUser,
+        updateUserProfile({
           avatar: reader.result
         });
       };
@@ -52,8 +60,7 @@ export const ProfilePage = () => {
 
   const handleSave = (e) => {
     e.preventDefault();
-    login('customer', {
-      ...currentUser,
+    updateUserProfile({
       name,
       email,
       phone,
@@ -98,14 +105,14 @@ export const ProfilePage = () => {
 
   return (
     <div className="bg-[#FAF7F2] min-h-screen pb-20 font-hanken">
-      <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 pt-8 space-y-7">
+      <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 pt-5 sm:pt-8 space-y-5 sm:space-y-7">
         
         {/* Navigation Tabs matching Reference Image */}
         <CustomerNavTabs />
 
         {/* Success Alert */}
         {savedSuccess && (
-          <div className="p-4 rounded-2xl bg-[#ECFDF5] border border-[#A7F3D0] text-[#065F46] text-xs sm:text-sm font-medium flex items-center justify-between shadow-xs animate-in fade-in">
+          <div className="p-3.5 sm:p-4 rounded-2xl bg-[#ECFDF5] border border-[#A7F3D0] text-[#065F46] text-xs sm:text-sm font-medium flex items-center justify-between shadow-xs animate-in fade-in">
             <div className="flex items-center gap-2.5">
               <CheckCircle className="w-5 h-5 text-[#059669] shrink-0" />
               <span>Your profile details have been successfully updated.</span>
@@ -117,20 +124,20 @@ export const ProfilePage = () => {
         )}
 
         {/* Main Profile Card (Matching Reference Image) */}
-        <div className="bg-white rounded-3xl p-6 sm:p-9 border border-[#EFE7E4] shadow-[0_4px_24px_rgba(0,0,0,0.03)] space-y-7">
+        <div className="bg-white rounded-2xl sm:rounded-3xl p-4 sm:p-9 border border-[#EFE7E4] shadow-[0_4px_24px_rgba(0,0,0,0.03)] space-y-5 sm:space-y-7">
           
           {/* Top Row: Avatar + User Details + Action Buttons */}
-          <div className="flex flex-col sm:flex-row items-center sm:items-start justify-between gap-6">
+          <div className="flex flex-col sm:flex-row items-center sm:items-start justify-between gap-4 sm:gap-6">
             
             {/* Left: Avatar + Details */}
-            <div className="flex flex-col sm:flex-row items-center sm:items-start gap-6 text-center sm:text-left">
+            <div className="flex flex-col sm:flex-row items-center sm:items-start gap-4 sm:gap-6 text-center sm:text-left min-w-0 w-full sm:w-auto">
               
               {/* Avatar with Camera Icon */}
               <div className="relative shrink-0">
                 <img
                   src={avatar}
                   alt={name}
-                  className="w-24 h-24 sm:w-28 sm:h-28 rounded-3xl object-cover shadow-sm ring-4 ring-[#FAF0EB] border border-white"
+                  className="w-22 h-22 sm:w-28 sm:h-28 rounded-2xl sm:rounded-3xl object-cover shadow-sm ring-4 ring-[#FAF0EB] border border-white"
                 />
                 <button
                   type="button"
@@ -150,34 +157,34 @@ export const ProfilePage = () => {
               </div>
 
               {/* User Identity */}
-              <div className="space-y-1">
+              <div className="space-y-1 min-w-0 max-w-full">
                 {/* Crown badge & Member Since */}
                 <div className="flex items-center justify-center sm:justify-start gap-2 flex-wrap">
-                  <span className="inline-flex items-center gap-1.5 px-3 py-0.5 rounded-full bg-[#FAF0EB] text-[#5B1121] text-xs font-bold uppercase tracking-wider border border-[#671628]/15">
+                  <span className="inline-flex items-center gap-1.5 px-3 py-0.5 rounded-full bg-[#FAF0EB] text-[#5B1121] text-[11px] sm:text-xs font-bold uppercase tracking-wider border border-[#671628]/15">
                     <Crown className="w-3.5 h-3.5 text-[#FABE24] fill-[#FABE24]" />
-                    <span>BLACK GOLD CONNOISSEUR</span>
+                    <span>{currentUser?.tier?.toUpperCase() || 'BLACK GOLD CONNOISSEUR'}</span>
                   </span>
                   <span className="text-[#D5C7C3] hidden sm:inline">|</span>
                   <span className="text-xs text-[#796B6E] font-sans">
-                    Member Since May 2024
+                    Member Since {currentUser?.memberSince || 'May 2024'}
                   </span>
                 </div>
 
                 {/* Name */}
-                <h1 className="font-serif text-2xl sm:text-3xl lg:text-4xl font-bold text-[#420D19] tracking-tight">
+                <h1 className="font-serif text-2xl sm:text-3xl lg:text-4xl font-bold text-[#420D19] tracking-tight break-words">
                   {name}
                 </h1>
 
                 {/* Email with mail icon */}
-                <div className="flex items-center justify-center sm:justify-start gap-2 text-xs sm:text-sm text-[#796B6E] font-sans pt-0.5">
-                  <Mail className="w-4 h-4 text-[#796B6E]" />
-                  <span>{email}</span>
+                <div className="flex items-center justify-center sm:justify-start gap-2 text-xs sm:text-sm text-[#796B6E] font-sans pt-0.5 min-w-0">
+                  <Mail className="w-4 h-4 text-[#796B6E] shrink-0" />
+                  <span className="break-all sm:break-normal">{email}</span>
                 </div>
               </div>
             </div>
 
             {/* Right: Edit Profile & Sign Out Buttons */}
-            <div className="flex items-center gap-2 self-center sm:self-start">
+            <div className="flex items-center gap-2 self-center sm:self-start shrink-0">
               <button
                 type="button"
                 onClick={() => setIsEditing(!isEditing)}
@@ -205,8 +212,8 @@ export const ProfilePage = () => {
 
           {/* Edit Profile Form (Inline when toggled) */}
           {isEditing && (
-            <form onSubmit={handleSave} className="p-5 rounded-2xl bg-[#FAF0EB]/60 border border-[#671628]/15 space-y-4 animate-in fade-in">
-              <h3 className="font-serif text-lg font-bold text-[#420D19]">Update Profile Details</h3>
+            <form onSubmit={handleSave} className="p-4 sm:p-5 rounded-2xl bg-[#FAF0EB]/60 border border-[#671628]/15 space-y-4 animate-in fade-in">
+              <h3 className="font-serif text-base sm:text-lg font-bold text-[#420D19]">Update Profile Details</h3>
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                 <div>
                   <label className="block text-xs font-bold text-[#796B6E] mb-1">Full Name</label>
@@ -259,7 +266,7 @@ export const ProfilePage = () => {
           )}
 
           {/* Bottom 3 Info Cards matching Reference Image */}
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-3 sm:gap-4">
             
             {/* Card 1: Email Address */}
             <div className="p-4 sm:p-5 rounded-2xl bg-[#FAF5F2] border border-[#F2E8E3] flex items-center gap-3.5">

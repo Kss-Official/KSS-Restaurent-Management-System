@@ -40,8 +40,8 @@ body {
   padding: 0;
   width: 100%;
   overflow-x: clip;
-  background-color: #F2E5DB;
-  color: #38231F;
+  background-color: #FEF9F6;
+  color: #3C3031;
   font-family: 'Hanken Grotesk', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
   -webkit-font-smoothing: antialiased;
 }
@@ -97,4 +97,9 @@ input:-webkit-autofill:focus {
   -webkit-box-shadow: 0 0 0 1000px #FFFDFB inset !important;
   -webkit-text-fill-color: #2D2224 !important;
   transition: background-color 5000s ease-in-out 0s;
+}
+
+/* Prevent parent space-y-* / space-x-* rules from offsetting fixed full-screen modal overlays */
+.fixed.inset-0 {
+  margin: 0 !important;
 }

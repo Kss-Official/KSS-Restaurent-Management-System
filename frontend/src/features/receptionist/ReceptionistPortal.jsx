@@ -93,16 +93,17 @@ const CircleSprayIcon = ({ className = "w-5 h-5", color = "#9333EA" }) => (
 );
 
 const TableWithChairsIcon = ({ className = "w-5 h-5" }) => (
-  <svg width="20" height="20" className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-    <rect x="5" y="8" width="14" height="5.5" rx="1" />
-    <path d="M8 13.5v5.5" />
-    <path d="M16 13.5v5.5" />
-    <path d="M2 9V5a1.5 1.5 0 0 1 1.5-1.5h1" />
-    <path d="M22 9V5a1.5 1.5 0 0 0-1.5-1.5h-1" />
-    <path d="M2 13h2" />
-    <path d="M20 13h2" />
-    <path d="M2.5 13v5.5" />
-    <path d="M21.5 13v5.5" />
+  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" className={className}>
+    {/* Table Top */}
+    <path d="M5 10h14" />
+    <path d="M8 10v7" />
+    <path d="M16 10v7" />
+    {/* Left Chair */}
+    <path d="M2.5 6.5v5.5a1.5 1.5 0 0 0 1.5 1.5" />
+    <path d="M2.5 13.5v4" />
+    {/* Right Chair */}
+    <path d="M21.5 6.5v5.5a1.5 1.5 0 0 1-1.5 1.5" />
+    <path d="M21.5 13.5v4" />
   </svg>
 );
 
@@ -594,6 +595,19 @@ export const ReceptionistPortal = () => {
     }
   ];
 
+  // Helper to generate next unique Reservation / Booking ID (e.g. RES-013)
+  const generateReservationId = (existingList = []) => {
+    let num = 1;
+    existingList.forEach(item => {
+      const match = (item.id || '').match(/RES-(\d+)/i);
+      if (match) {
+        const val = parseInt(match[1], 10);
+        if (val >= num) num = val + 1;
+      }
+    });
+    return `RES-${String(num).padStart(3, '0')}`;
+  };
+
   // Reservations Page States
   const [customReservations, setCustomReservations] = useState(REFERENCE_RESERVATIONS);
   const [reservationSearch, setReservationSearch] = useState('');
@@ -606,6 +620,75 @@ export const ReceptionistPortal = () => {
   const [rescheduleDate, setRescheduleDate] = useState('17 Nov 2026');
   const [rescheduleTime, setRescheduleTime] = useState('08:30 PM');
   const [rescheduleGuests, setRescheduleGuests] = useState('3');
+
+  // New Reservation Modal States
+  const [newReservationModalOpen, setNewReservationModalOpen] = useState(false);
+  const [newReservationForm, setNewReservationForm] = useState({
+    id: 'RES-013',
+    customerName: '',
+    contactNumber: '',
+    date: '16 Nov 2026',
+    time: '07:30 PM',
+    guests: '2',
+    diningType: 'Indoor',
+    tableNo: 'T01',
+    status: 'Confirmed',
+    paymentMethod: 'Online',
+    paymentStatus: 'Paid',
+    amount: '₹500',
+    specialRequest: ''
+  });
+
+  const handleCreateNewReservation = (e) => {
+    e.preventDefault();
+    if (!newReservationForm.customerName.trim() || !newReservationForm.contactNumber.trim()) {
+      alert('Please fill in Customer Name and Contact Number.');
+      return;
+    }
+
+    const bookingId = newReservationForm.id || generateReservationId(customReservations);
+
+    const newBooking = {
+      id: bookingId,
+      customerName: newReservationForm.customerName.trim(),
+      email: `${newReservationForm.customerName.trim().toLowerCase().replace(/\s+/g, '.')}@gmail.com`,
+      contactNumber: newReservationForm.contactNumber.trim(),
+      date: newReservationForm.date.trim() || '16 Nov 2026',
+      time: newReservationForm.time.trim() || '07:30 PM',
+      guests: String(newReservationForm.guests || '2'),
+      diningType: newReservationForm.diningType || 'Indoor',
+      tableNo: newReservationForm.tableNo || 'T01',
+      status: newReservationForm.status || 'Confirmed',
+      paymentMethod: newReservationForm.paymentMethod || 'Online',
+      paymentStatus: newReservationForm.paymentStatus || 'Paid',
+      amount: newReservationForm.amount ? (newReservationForm.amount.startsWith('₹') ? newReservationForm.amount : `₹${newReservationForm.amount}`) : '₹500',
+      transactionId: `TXN${Math.floor(100000000 + Math.random() * 900000000)}`,
+      specialRequest: newReservationForm.specialRequest ? newReservationForm.specialRequest.trim() : 'None'
+    };
+
+    setCustomReservations(prev => [newBooking, ...prev]);
+    setReservationsPage(1);
+    setNewReservationModalOpen(false);
+
+    const nextId = generateReservationId([newBooking, ...customReservations]);
+    setNewReservationForm({
+      id: nextId,
+      customerName: '',
+      contactNumber: '',
+      date: '16 Nov 2026',
+      time: '07:30 PM',
+      guests: '2',
+      diningType: 'Indoor',
+      tableNo: 'T01',
+      status: 'Confirmed',
+      paymentMethod: 'Online',
+      paymentStatus: 'Paid',
+      amount: '₹500',
+      specialRequest: ''
+    });
+
+    alert(`Reservation ${bookingId} for ${newBooking.customerName} created successfully!`);
+  };
 
   useEffect(() => {
     if (rescheduleBookingModal) {
@@ -640,42 +723,42 @@ export const ReceptionistPortal = () => {
       case '15 min late':
       case 'Late':
         return (
-          <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-[#FDE8EC] text-[#E11D48] border border-[#FCD2D9]">
+          <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[11px] font-semibold bg-[#FDE8EC] text-[#E11D48] border border-[#FCD2D9] whitespace-nowrap">
             <Clock className="w-3.5 h-3.5 text-[#E11D48]" />
             15 min late
           </span>
         );
       case 'Confirmed':
         return (
-          <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-medium bg-[#DCFCE7] text-[#15803D]">
+          <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[11px] font-medium bg-[#DCFCE7] text-[#15803D] whitespace-nowrap">
             <span className="w-1.5 h-1.5 rounded-full bg-[#16A34A]"></span>
             Confirmed
           </span>
         );
       case 'Pending':
         return (
-          <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-medium bg-[#FFEDD5] text-[#C2410C]">
+          <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[11px] font-medium bg-[#FFEDD5] text-[#C2410C] whitespace-nowrap">
             <span className="w-1.5 h-1.5 rounded-full bg-[#EA580C]"></span>
             Pending
           </span>
         );
       case 'Checked-in':
         return (
-          <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-medium bg-[#E0F2FE] text-[#0369A1]">
+          <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[11px] font-medium bg-[#E0F2FE] text-[#0369A1] whitespace-nowrap">
             <span className="w-1.5 h-1.5 rounded-full bg-[#0284C7]"></span>
             Checked-in
           </span>
         );
       case 'Checked-out':
         return (
-          <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-medium bg-[#F3E8FF] text-[#7E22CE]">
+          <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[11px] font-medium bg-[#F3E8FF] text-[#7E22CE] whitespace-nowrap">
             <span className="w-1.5 h-1.5 rounded-full bg-[#9333EA]"></span>
             Checked-out
           </span>
         );
       case 'Cancelled':
         return (
-          <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-medium bg-[#FEE2E2] text-[#B91C1C]">
+          <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[11px] font-medium bg-[#FEE2E2] text-[#B91C1C] whitespace-nowrap">
             <span className="w-1.5 h-1.5 rounded-full bg-[#DC2626]"></span>
             Cancelled
           </span>
@@ -683,7 +766,7 @@ export const ReceptionistPortal = () => {
       case 'Completed':
       default:
         return (
-          <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-medium bg-[#F3E8FF] text-[#7E22CE]">
+          <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[11px] font-medium bg-[#F3E8FF] text-[#7E22CE] whitespace-nowrap">
             <span className="w-1.5 h-1.5 rounded-full bg-[#9333EA]"></span>
             {status || 'Completed'}
           </span>
@@ -696,35 +779,35 @@ export const ReceptionistPortal = () => {
     switch (status) {
       case 'Paid':
         return (
-          <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-medium bg-[#DCFCE7] text-[#15803D]">
+          <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[11px] font-medium bg-[#DCFCE7] text-[#15803D] whitespace-nowrap">
             <span className="w-1.5 h-1.5 rounded-full bg-[#16A34A]"></span>
             Paid
           </span>
         );
       case 'Pending':
         return (
-          <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-medium bg-[#FEF3C7] text-[#B45309]">
+          <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[11px] font-medium bg-[#FEF3C7] text-[#B45309] whitespace-nowrap">
             <span className="w-1.5 h-1.5 rounded-full bg-[#F59E0B]"></span>
             Pending
           </span>
         );
       case 'Collected':
         return (
-          <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-medium bg-[#DCFCE7] text-[#15803D]">
+          <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[11px] font-medium bg-[#DCFCE7] text-[#15803D] whitespace-nowrap">
             <span className="w-1.5 h-1.5 rounded-full bg-[#16A34A]"></span>
             Collected
           </span>
         );
       case 'Failed':
         return (
-          <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-medium bg-[#FEE2E2] text-[#B91C1C]">
+          <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[11px] font-medium bg-[#FEE2E2] text-[#B91C1C] whitespace-nowrap">
             <span className="w-1.5 h-1.5 rounded-full bg-[#DC2626]"></span>
             Failed
           </span>
         );
       default:
         return (
-          <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-medium bg-[#F3F4F6] text-[#374151]">
+          <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[11px] font-medium bg-[#F3F4F6] text-[#374151] whitespace-nowrap">
             <span className="w-1.5 h-1.5 rounded-full bg-[#9CA3AF]"></span>
             {status || 'Pending'}
           </span>
@@ -896,8 +979,8 @@ export const ReceptionistPortal = () => {
 
   // Check-In Actions
   const handlePerformCheckIn = (booking) => {
-    const assignedTable = selectedTableNumber || booking.table || booking.tableNo?.replace(/^Table\s*/i, '') || 'T01';
-    const sessionId = startTableSession({
+    const assignedTable = booking.table || booking.tableNo?.replace(/^Table\s*/i, '') || selectedTableNumber || 'T01';
+    startTableSession({
       tableNumber: assignedTable,
       guestName: booking.customerName,
       guestPhone: booking.contactNumber,
@@ -905,10 +988,8 @@ export const ReceptionistPortal = () => {
       reservationId: booking.id,
       advancePaid: booking.advancePaid || 50
     });
-    alert(`Guest Checked In Successfully!\nAssigned Table: Table ${assignedTable}\nDaily 6-Digit Session ID Generated: #${sessionId}`);
     setVerifiedBooking(null);
     setQrInputCode('');
-    setActiveTab('tables');
   };
 
   const handleCreateReservation = (e) => {
@@ -949,20 +1030,22 @@ export const ReceptionistPortal = () => {
           sidebarOpen ? 'translate-x-0' : '-translate-x-full'
         }`}
       >
-        <div className="relative z-10 px-5 pt-6 pb-2">
+        <div className="relative z-10 px-5 pt-7 pb-2">
           
-          {/* Brand Header: Centered Botanical Leaf + Aura Dining + RECEPTION PORTAL */}
+          {/* Brand Header: Centered Botanical Leaf Emblem + Aura Dining + RECEPTION PORTAL (Exact Match to Reference Image 1) */}
           <div 
-            className="flex flex-col items-center text-center cursor-pointer group"
+            className="flex flex-col items-center text-center cursor-pointer group select-none"
             onClick={() => {
               setActiveTab('dashboard');
               setSidebarOpen(false);
             }}
           >
-            {/* Elegant Concierge / Reception Bell Logo */}
-            <ConciergeBell className="w-8 h-8 text-white mb-2 transition-transform group-hover:scale-110 stroke-[1.8]" />
+            {/* Elegant Reception Desk Concierge Bell in Luxury Champagne Gold */}
+            <div className="w-9 h-9 rounded-full bg-white/10 flex items-center justify-center mb-2 shadow-xs transition-transform group-hover:scale-110">
+              <ConciergeBell className="w-5 h-5 text-[#E5C388] stroke-[2]" />
+            </div>
             
-            <h1 className="font-hanken text-[22px] font-bold text-white tracking-wide leading-tight">
+            <h1 className="font-serif text-[22px] font-bold text-white tracking-wide leading-tight">
               Aura Dining
             </h1>
             <p className="text-[10px] uppercase font-semibold tracking-[0.25em] text-white/90 mt-1">
@@ -973,7 +1056,7 @@ export const ReceptionistPortal = () => {
           {/* Thin Divider under Brand Header */}
           <div className="border-t border-white/20 mt-4 mb-4 w-full" />
 
-          {/* Navigation Items (Matching exact Reference UI) */}
+          {/* Navigation Items (Sleek, refined proportions matching reference) */}
           <nav className="space-y-2">
             {navItems.map((item) => {
               const Icon = item.icon;
@@ -987,10 +1070,10 @@ export const ReceptionistPortal = () => {
                     setActiveTab(item.id);
                     setSidebarOpen(false);
                   }}
-                  className={`w-full flex items-center gap-3.5 px-4 py-2.5 rounded-xl text-[14px] transition-all text-left cursor-pointer ${
+                  className={`w-full flex items-center gap-3.5 px-4 py-2.5 rounded-xl text-[14.5px] transition-all text-left cursor-pointer ${
                     isActive
-                      ? 'bg-gradient-to-r from-white via-white to-[#FCE2E6] text-[#8F1533] font-bold shadow-md shadow-black/10'
-                      : 'text-white hover:bg-white/10 font-medium'
+                      ? 'bg-gradient-to-r from-white via-white to-[#FCE8EB] text-[#8F1533] font-bold shadow-md shadow-black/10'
+                      : 'text-white/95 hover:bg-white/10 hover:text-white font-medium'
                   }`}
                 >
                   <Icon className={`w-5 h-5 shrink-0 ${isActive ? 'text-[#8F1533]' : 'text-white'}`} />
@@ -1001,44 +1084,46 @@ export const ReceptionistPortal = () => {
           </nav>
         </div>
 
-        {/* Bottom Section: Thin Divider & Logout Button */}
+        {/* Bottom Section: Thin Divider & Logout Button (Exact Match to Reference Image 1) */}
         <div className="relative z-10 px-5 pb-6 pt-0">
-          <div className="border-t border-white/20 mb-3 w-full" />
+          <div className="border-t border-white/20 mb-3.5 w-full" />
           <button
             type="button"
             onClick={handleLogout}
-            className="w-full flex items-center gap-3.5 px-4 py-2.5 rounded-xl text-[14px] font-medium text-white hover:bg-white/10 transition-colors text-left cursor-pointer"
+            className="w-full flex items-center gap-3.5 px-4 py-2.5 rounded-xl text-[15px] font-semibold text-white hover:bg-white/10 transition-colors text-left cursor-pointer"
           >
             <LogOut className="w-5 h-5 shrink-0 text-white" />
-            <span className="tracking-wide">Logout</span>
+            <span className="tracking-wide font-bold">Logout</span>
           </button>
         </div>
 
-        {/* Organic Flowing Silk Wave Effect at Bottom (Matching Reference Image) */}
-        <div className="absolute bottom-0 left-0 right-0 h-48 pointer-events-none overflow-hidden select-none z-0">
-          <svg viewBox="0 0 260 180" className="w-full h-full" fill="none" preserveAspectRatio="none">
+        {/* Organic Flowing Silk Wave Effect (Exact Match to User Reference Image 1 & Image 4) */}
+        {/* Positioned gracefully between My Profile and Bottom Divider, rising from left to right */}
+        <div 
+          className="absolute left-0 right-0 pointer-events-none select-none z-0 overflow-hidden"
+          style={{ bottom: '70px', height: '180px' }}
+        >
+          {/* Exact Wave Raster Layer from User Image 4 */}
+          <img 
+            src="/sidebar-wave-exact.png" 
+            alt="Sidebar silk wave" 
+            className="w-full h-full object-cover object-left-bottom opacity-95" 
+          />
+          {/* Subtle Accent Glow Overlay */}
+          <svg viewBox="0 0 260 180" className="absolute inset-0 w-full h-full" fill="none" preserveAspectRatio="none">
             <defs>
-              <linearGradient id="sideWave1" x1="0%" y1="100%" x2="100%" y2="0%">
-                <stop offset="0%" stopColor="#C43B58" stopOpacity="0.6" />
-                <stop offset="100%" stopColor="#E57A90" stopOpacity="0.45" />
-              </linearGradient>
-              <linearGradient id="sideWave2" x1="0%" y1="100%" x2="100%" y2="0%">
-                <stop offset="0%" stopColor="#E06D84" stopOpacity="0.4" />
-                <stop offset="100%" stopColor="#F7CAD2" stopOpacity="0.3" />
+              <linearGradient id="waveTopRibbonExact" x1="0%" y1="100%" x2="100%" y2="0%">
+                <stop offset="0%" stopColor="#D94B68" stopOpacity="0.35" />
+                <stop offset="50%" stopColor="#F8A2B6" stopOpacity="0.5" />
+                <stop offset="100%" stopColor="#FBAEB8" stopOpacity="0.55" />
               </linearGradient>
             </defs>
-            <path 
-              d="M0,180 L0,140 C45,135 95,160 150,130 C205,100 235,115 260,95 L260,180 Z" 
-              fill="url(#sideWave1)" 
-            />
-            <path 
-              d="M0,180 L0,155 C50,145 100,170 160,135 C210,105 240,120 260,110 L260,180 Z" 
-              fill="url(#sideWave2)" 
-            />
-            <path 
-              d="M0,165 C60,150 120,175 180,130 C220,100 245,115 260,100 L260,115 C240,130 210,115 160,145 C110,175 55,160 0,175 Z" 
-              fill="#F9D6DC" 
-              fillOpacity="0.25" 
+            {/* Soft highlight curve along the crest */}
+            <path
+              d="M 0,140 C 40,135 110,105 185,60 C 220,40 245,36 260,34"
+              stroke="#FFF0F3"
+              strokeWidth="1.2"
+              strokeOpacity="0.35"
             />
           </svg>
         </div>
@@ -1341,40 +1426,40 @@ export const ReceptionistPortal = () => {
                   </button>
                 </div>
 
-                {/* Table Content (Exact 12 columns matching Reservations page) */}
-                <div className="overflow-x-auto">
-                  <table className="w-full text-left text-xs">
+                {/* Table Content (Exact 12 columns with comfortable readable text, smooth scroll, and no clipping) */}
+                <div className="overflow-x-auto scrollbar-thin scrollbar-thumb-[#E8A5B2] hover:scrollbar-thumb-[#AC1F3D] scrollbar-track-[#FAF0F2] pb-2">
+                  <table className="w-full text-left text-[11px] sm:text-xs border-collapse">
                     <thead>
-                      <tr className="bg-[#FAE0E1]/50 border-b border-[#FAE0E1] text-[#8F1533] font-bold">
-                        <th className="py-3 px-4 whitespace-nowrap">Booking ID</th>
-                        <th className="py-3 px-4 whitespace-nowrap">Customer Name</th>
-                        <th className="py-3 px-4 whitespace-nowrap">Contact Number</th>
-                        <th className="py-3 px-4 whitespace-nowrap">Booking Date</th>
-                        <th className="py-3 px-4 whitespace-nowrap">Booking Time</th>
-                        <th className="py-3 px-4 whitespace-nowrap text-center">No. of Guests</th>
-                        <th className="py-3 px-4 whitespace-nowrap">Dining Type</th>
-                        <th className="py-3 px-4 whitespace-nowrap">Table Number</th>
-                        <th className="py-3 px-4 whitespace-nowrap">Booking Status</th>
-                        <th className="py-3 px-4 whitespace-nowrap">Payment Method</th>
-                        <th className="py-3 px-4 whitespace-nowrap">Payment Status</th>
-                        <th className="py-3 px-4 whitespace-nowrap text-center w-32 min-w-[125px]">Action</th>
+                      <tr className="bg-[#FAE0E1]/50 border-b border-[#FAE0E1] text-[#8F1533] font-bold text-[11px] sm:text-xs">
+                        <th className="py-2.5 px-1.5 sm:px-2 whitespace-nowrap">Booking ID</th>
+                        <th className="py-2.5 px-1.5 sm:px-2 whitespace-nowrap">Customer Name</th>
+                        <th className="py-2.5 px-1.5 sm:px-2 whitespace-nowrap">Contact Number</th>
+                        <th className="py-2.5 px-1.5 sm:px-2 whitespace-nowrap">Booking Date</th>
+                        <th className="py-2.5 px-1.5 sm:px-2 whitespace-nowrap">Booking Time</th>
+                        <th className="py-2.5 px-1.5 text-center whitespace-nowrap">No. of Guests</th>
+                        <th className="py-2.5 px-1.5 sm:px-2 whitespace-nowrap">Dining Type</th>
+                        <th className="py-2.5 px-1.5 sm:px-2 whitespace-nowrap">Table Number</th>
+                        <th className="py-2.5 px-1.5 sm:px-2 text-left whitespace-nowrap">Booking Status</th>
+                        <th className="py-2.5 px-1.5 sm:px-2 text-left whitespace-nowrap">Payment Method</th>
+                        <th className="py-2.5 px-1.5 sm:px-2 text-left whitespace-nowrap">Payment Status</th>
+                        <th className="py-2.5 pl-1.5 pr-2.5 text-center whitespace-nowrap">Action</th>
                       </tr>
                     </thead>
-                    <tbody className="divide-y divide-[#FAE0E1]">
+                    <tbody className="divide-y divide-[#FAE0E1] text-[11px] sm:text-xs">
                       {customReservations.slice(0, 5).map((item) => (
                         <tr key={item.id} className="hover:bg-[#FAE0E1]/20 transition-colors">
-                          <td className="py-3.5 px-4 font-medium text-[#2D2528] whitespace-nowrap">{item.id}</td>
-                          <td className="py-3.5 px-4 font-medium text-[#2D2528] whitespace-nowrap">{item.customerName}</td>
-                          <td className="py-3.5 px-4 text-[#4A4545] whitespace-nowrap">{item.contactNumber}</td>
-                          <td className="py-3.5 px-4 text-[#4A4545] whitespace-nowrap">{item.date}</td>
-                          <td className="py-3.5 px-4 text-[#4A4545] whitespace-nowrap">{item.time}</td>
-                          <td className="py-3.5 px-4 text-center text-[#2D2528] font-medium whitespace-nowrap">{item.guests}</td>
-                          <td className="py-3.5 px-4 text-[#4A4545] whitespace-nowrap">{item.diningType}</td>
-                          <td className="py-3.5 px-4 font-medium text-[#2D2528] whitespace-nowrap">{item.tableNo}</td>
-                          <td className="py-3.5 px-4 whitespace-nowrap">{renderBookingStatusBadge(item.status)}</td>
-                          <td className="py-3.5 px-4 text-[#4A4545] whitespace-nowrap">{item.paymentMethod}</td>
-                          <td className="py-3.5 px-4 whitespace-nowrap">{renderPaymentStatusBadge(item.paymentStatus)}</td>
-                          <td className="py-3.5 px-4 whitespace-nowrap text-center w-32 min-w-[125px]">
+                          <td className="py-2.5 px-1.5 sm:px-2 font-semibold text-[#2D2528] whitespace-nowrap">{item.id}</td>
+                          <td className="py-2.5 px-1.5 sm:px-2 font-semibold text-[#2D2528] whitespace-nowrap">{item.customerName}</td>
+                          <td className="py-2.5 px-1.5 sm:px-2 text-[#4A4545] whitespace-nowrap">{item.contactNumber}</td>
+                          <td className="py-2.5 px-1.5 sm:px-2 text-[#4A4545] whitespace-nowrap">{item.date}</td>
+                          <td className="py-2.5 px-1.5 sm:px-2 text-[#4A4545] whitespace-nowrap">{item.time}</td>
+                          <td className="py-2.5 px-1.5 text-center text-[#2D2528] font-semibold whitespace-nowrap">{item.guests}</td>
+                          <td className="py-2.5 px-1.5 sm:px-2 text-[#4A4545] whitespace-nowrap">{item.diningType}</td>
+                          <td className="py-2.5 px-1.5 sm:px-2 font-semibold text-[#2D2528] whitespace-nowrap">{item.tableNo}</td>
+                          <td className="py-2.5 px-1.5 sm:px-2 text-left whitespace-nowrap">{renderBookingStatusBadge(item.status)}</td>
+                          <td className="py-2.5 px-1.5 sm:px-2 text-left text-[#4A4545] whitespace-nowrap">{item.paymentMethod}</td>
+                          <td className="py-2.5 px-1.5 sm:px-2 text-left whitespace-nowrap">{renderPaymentStatusBadge(item.paymentStatus)}</td>
+                          <td className="py-2.5 pl-1.5 pr-2.5 text-center whitespace-nowrap">
                             <div className="flex items-center justify-center">
                               <button
                                 type="button"
@@ -1385,9 +1470,9 @@ export const ReceptionistPortal = () => {
                                     setViewBookingDetailsModal(item);
                                   }
                                 }}
-                                className={`w-[104px] h-7 inline-flex items-center justify-center gap-1.5 rounded-full border text-xs font-semibold transition-all cursor-pointer shadow-2xs ${
+                                className={`px-2 h-6 inline-flex items-center justify-center gap-1 rounded-full border text-[11px] font-semibold transition-all cursor-pointer shadow-2xs whitespace-nowrap ${
                                   item.status === '15 min late'
-                                    ? 'border-[#E11D48] text-[#E11D48] hover:bg-[#E11D48] hover:text-white bg-[#FDE8EC]/50'
+                                    ? 'border-[#E11D48] text-[#E11D48] hover:bg-[#E11D48] hover:text-white bg-[#FDE8EC]/50 text-[10.5px]'
                                     : 'border-[#D94B68]/60 hover:border-[#AC1F3D] hover:bg-[#AC1F3D] hover:text-white text-[#AC1F3D]'
                                 }`}
                               >
@@ -1494,7 +1579,7 @@ export const ReceptionistPortal = () => {
 
                     {/* Table (Exact 4 Columns matching Reference: Customer Name, Booking Time, Guests, Status) */}
                     <div className="overflow-x-auto">
-                      <table className="w-full text-left text-xs sm:text-[13px]">
+                      <table className="w-full text-left text-[11px] sm:text-xs">
                         <thead>
                           <tr className="bg-[#FAE0E1]/50 border-b border-[#FAE0E1] text-[#8F1533] font-bold">
                             <th className="py-2.5 px-4 font-bold">Customer Name</th>
@@ -1642,6 +1727,23 @@ export const ReceptionistPortal = () => {
                       />
                     </div>
 
+                    {/* New Reservation Button (placed after searchbar) */}
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const nextId = generateReservationId(customReservations);
+                        setNewReservationForm(prev => ({
+                          ...prev,
+                          id: nextId
+                        }));
+                        setNewReservationModalOpen(true);
+                      }}
+                      className="rounded-full bg-white text-[#AC1F3D] hover:bg-[#FAF4F0] text-xs font-bold px-4 py-2 flex items-center gap-1.5 transition-all cursor-pointer select-none shadow-xs shrink-0"
+                    >
+                      <Plus className="w-3.5 h-3.5 text-[#AC1F3D] stroke-[2.5]" />
+                      <span>New Reservation</span>
+                    </button>
+
                     {/* Filter Button & Dropdown */}
                     <div className="relative" ref={filterRef}>
                       <button
@@ -1679,46 +1781,46 @@ export const ReceptionistPortal = () => {
                 </div>
 
                 {/* TABLE OF RESERVATIONS (EXACT 12 COLUMNS FROM IMAGE 1) */}
-                <div className="overflow-x-auto rounded-b-2xl min-h-[300px]">
-                  <table className="w-full text-left border-collapse text-xs">
+                <div className="overflow-x-auto rounded-b-2xl min-h-[300px] scrollbar-thin scrollbar-thumb-[#E8A5B2] hover:scrollbar-thumb-[#AC1F3D] scrollbar-track-[#FAF0F2] pb-2">
+                  <table className="w-full text-left border-collapse text-[11px] sm:text-xs">
                     <thead>
-                      <tr className="bg-[#FAE0E1]/50 border-b border-[#FAE0E1] text-[#8F1533] font-bold">
-                        <th className="py-3 px-4 whitespace-nowrap">Booking ID</th>
-                        <th className="py-3 px-4 whitespace-nowrap">Customer Name</th>
-                        <th className="py-3 px-4 whitespace-nowrap">Contact Number</th>
-                        <th className="py-3 px-4 whitespace-nowrap">Booking Date</th>
-                        <th className="py-3 px-4 whitespace-nowrap">Booking Time</th>
-                        <th className="py-3 px-4 whitespace-nowrap text-center">No. of Guests</th>
-                        <th className="py-3 px-4 whitespace-nowrap">Dining Type</th>
-                        <th className="py-3 px-4 whitespace-nowrap">Table Number</th>
-                        <th className="py-3 px-4 whitespace-nowrap">Booking Status</th>
-                        <th className="py-3 px-4 whitespace-nowrap">Payment Method</th>
-                        <th className="py-3 px-4 whitespace-nowrap">Payment Status</th>
-                        <th className="py-3 px-4 whitespace-nowrap text-center">Action</th>
+                      <tr className="bg-[#FAE0E1]/50 border-b border-[#FAE0E1] text-[#8F1533] font-bold text-[11px] sm:text-xs">
+                        <th className="py-2.5 px-1.5 sm:px-2 whitespace-nowrap">Booking ID</th>
+                        <th className="py-2.5 px-1.5 sm:px-2 whitespace-nowrap">Customer Name</th>
+                        <th className="py-2.5 px-1.5 sm:px-2 whitespace-nowrap">Contact Number</th>
+                        <th className="py-2.5 px-1.5 sm:px-2 whitespace-nowrap">Booking Date</th>
+                        <th className="py-2.5 px-1.5 sm:px-2 whitespace-nowrap">Booking Time</th>
+                        <th className="py-2.5 px-1.5 text-center whitespace-nowrap">No. of Guests</th>
+                        <th className="py-2.5 px-1.5 sm:px-2 whitespace-nowrap">Dining Type</th>
+                        <th className="py-2.5 px-1.5 sm:px-2 whitespace-nowrap">Table Number</th>
+                        <th className="py-2.5 px-1.5 sm:px-2 text-left whitespace-nowrap">Booking Status</th>
+                        <th className="py-2.5 px-1.5 sm:px-2 text-left whitespace-nowrap">Payment Method</th>
+                        <th className="py-2.5 px-1.5 sm:px-2 text-left whitespace-nowrap">Payment Status</th>
+                        <th className="py-2.5 pl-1.5 pr-2.5 text-center whitespace-nowrap">Action</th>
                       </tr>
                     </thead>
-                    <tbody className="divide-y divide-[#FAE0E1]">
+                    <tbody className="divide-y divide-[#FAE0E1] text-[11px] sm:text-xs">
                       {filteredReservations.length === 0 ? (
                         <tr>
-                          <td colSpan="12" className="py-16 text-center text-[#7A6E71] font-medium text-xs">
+                          <td colSpan="12" className="py-16 text-center text-[#7A6E71] font-medium text-xs sm:text-sm">
                             No reservations found for "{reservationFilter}".
                           </td>
                         </tr>
                       ) : (
                         paginatedReservations.map((item) => (
                         <tr key={item.id} className="hover:bg-[#FAE0E1]/20 transition-colors">
-                          <td className="py-3.5 px-4 font-medium text-[#2D2528] whitespace-nowrap">{item.id}</td>
-                          <td className="py-3.5 px-4 font-medium text-[#2D2528] whitespace-nowrap">{item.customerName}</td>
-                          <td className="py-3.5 px-4 text-[#4A4545] whitespace-nowrap">{item.contactNumber}</td>
-                          <td className="py-3.5 px-4 text-[#4A4545] whitespace-nowrap">{item.date}</td>
-                          <td className="py-3.5 px-4 text-[#4A4545] whitespace-nowrap">{item.time}</td>
-                          <td className="py-3.5 px-4 text-center text-[#2D2528] font-medium whitespace-nowrap">{item.guests}</td>
-                          <td className="py-3.5 px-4 text-[#4A4545] whitespace-nowrap">{item.diningType}</td>
-                          <td className="py-3.5 px-4 font-medium text-[#2D2528] whitespace-nowrap">{item.tableNo}</td>
-                          <td className="py-3.5 px-4 whitespace-nowrap">{renderBookingStatusBadge(item.status)}</td>
-                          <td className="py-3.5 px-4 text-[#4A4545] whitespace-nowrap">{item.paymentMethod}</td>
-                          <td className="py-3.5 px-4 whitespace-nowrap">{renderPaymentStatusBadge(item.paymentStatus)}</td>
-                          <td className="py-3.5 px-4 whitespace-nowrap text-center w-32 min-w-[125px]">
+                          <td className="py-2.5 px-1.5 sm:px-2 font-semibold text-[#2D2528] whitespace-nowrap">{item.id}</td>
+                          <td className="py-2.5 px-1.5 sm:px-2 font-semibold text-[#2D2528] whitespace-nowrap">{item.customerName}</td>
+                          <td className="py-2.5 px-1.5 sm:px-2 text-[#4A4545] whitespace-nowrap">{item.contactNumber}</td>
+                          <td className="py-2.5 px-1.5 sm:px-2 text-[#4A4545] whitespace-nowrap">{item.date}</td>
+                          <td className="py-2.5 px-1.5 sm:px-2 text-[#4A4545] whitespace-nowrap">{item.time}</td>
+                          <td className="py-2.5 px-1.5 text-center text-[#2D2528] font-semibold whitespace-nowrap">{item.guests}</td>
+                          <td className="py-2.5 px-1.5 sm:px-2 text-[#4A4545] whitespace-nowrap">{item.diningType}</td>
+                          <td className="py-2.5 px-1.5 sm:px-2 font-semibold text-[#2D2528] whitespace-nowrap">{item.tableNo}</td>
+                          <td className="py-2.5 px-1.5 sm:px-2 text-left whitespace-nowrap">{renderBookingStatusBadge(item.status)}</td>
+                          <td className="py-2.5 px-1.5 sm:px-2 text-left text-[#4A4545] whitespace-nowrap">{item.paymentMethod}</td>
+                          <td className="py-2.5 px-1.5 sm:px-2 text-left whitespace-nowrap">{renderPaymentStatusBadge(item.paymentStatus)}</td>
+                          <td className="py-2.5 pl-1.5 pr-2.5 text-center whitespace-nowrap">
                             <div className="flex items-center justify-center">
                               <button
                                 type="button"
@@ -1729,9 +1831,9 @@ export const ReceptionistPortal = () => {
                                     setViewBookingDetailsModal(item);
                                   }
                                 }}
-                                className={`w-[104px] h-7 inline-flex items-center justify-center gap-1.5 rounded-full border text-xs font-semibold transition-all cursor-pointer shadow-2xs ${
+                                className={`px-2 h-6 inline-flex items-center justify-center gap-1 rounded-full border text-[11px] font-semibold transition-all cursor-pointer shadow-2xs whitespace-nowrap ${
                                   item.status === '15 min late'
-                                    ? 'border-[#E11D48] text-[#E11D48] hover:bg-[#E11D48] hover:text-white bg-[#FDE8EC]/50'
+                                    ? 'border-[#E11D48] text-[#E11D48] hover:bg-[#E11D48] hover:text-white bg-[#FDE8EC]/50 text-[10.5px]'
                                     : 'border-[#D94B68]/60 hover:border-[#AC1F3D] hover:bg-[#AC1F3D] hover:text-white text-[#AC1F3D]'
                                 }`}
                               >
@@ -1960,12 +2062,12 @@ export const ReceptionistPortal = () => {
                           <td className="py-3.5 px-4 text-[#4A4545] whitespace-nowrap">{item.lastVisit}</td>
                           <td className="py-3.5 px-4 whitespace-nowrap">
                             {item.guestType === 'Returning' ? (
-                              <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-medium bg-[#DCFCE7] text-[#15803D]">
+                              <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[11px] font-medium bg-[#DCFCE7] text-[#15803D]">
                                 <span className="w-1.5 h-1.5 rounded-full bg-[#16A34A]"></span>
                                 Returning
                               </span>
                             ) : (
-                              <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-medium bg-[#E0F2FE] text-[#0369A1]">
+                              <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[11px] font-medium bg-[#E0F2FE] text-[#0369A1]">
                                 <span className="w-1.5 h-1.5 rounded-full bg-[#0284C7]"></span>
                                 New
                               </span>
@@ -2109,35 +2211,35 @@ export const ReceptionistPortal = () => {
               switch (status) {
                 case 'Available':
                   return (
-                    <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-medium bg-[#DCFCE7] text-[#15803D]">
+                    <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[11px] font-medium bg-[#DCFCE7] text-[#15803D]">
                       <span className="w-1.5 h-1.5 rounded-full bg-[#16A34A]"></span>
                       Available
                     </span>
                   );
                 case 'Reserved':
                   return (
-                    <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-medium bg-[#FEF0E4] text-[#C2410C]">
+                    <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[11px] font-medium bg-[#FEF0E4] text-[#C2410C]">
                       <span className="w-1.5 h-1.5 rounded-full bg-[#EA580C]"></span>
                       Reserved
                     </span>
                   );
                 case 'Occupied':
                   return (
-                    <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-medium bg-[#FDE8EC] text-[#B91C1C]">
+                    <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[11px] font-medium bg-[#FDE8EC] text-[#B91C1C]">
                       <span className="w-1.5 h-1.5 rounded-full bg-[#E11D48]"></span>
                       Occupied
                     </span>
                   );
                 case 'Cleaning':
                   return (
-                    <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-medium bg-[#E0F2FE] text-[#0369A1]">
+                    <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[11px] font-medium bg-[#E0F2FE] text-[#0369A1]">
                       <span className="w-1.5 h-1.5 rounded-full bg-[#0284C7]"></span>
                       Cleaning
                     </span>
                   );
                 default:
                   return (
-                    <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-medium bg-gray-100 text-gray-700">
+                    <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[11px] font-medium bg-gray-100 text-gray-700">
                       {status}
                     </span>
                   );
@@ -2482,12 +2584,11 @@ export const ReceptionistPortal = () => {
              ======================================================== */}
           {activeTab === 'profile' && (
             <div className="w-full space-y-6 animate-in fade-in duration-200">
-              {/* Heading with Burgundy Underline */}
+              {/* Heading */}
               <div>
                 <h1 className="font-hanken text-3xl sm:text-4xl font-bold text-[#541525]">
                   My Profile
                 </h1>
-                <div className="w-20 h-1 bg-[#541525] rounded-full mt-2" />
               </div>
 
               {/* Hero Profile Card */}
@@ -2517,7 +2618,7 @@ export const ReceptionistPortal = () => {
                         {profileData.name}
                       </h2>
                       <div>
-                        <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-[#FDECEF] text-[#8F1D35]">
+                        <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[11px] font-semibold bg-[#FDECEF] text-[#8F1D35]">
                           <Sparkles className="w-3.5 h-3.5" />
                           <span>{profileData.role}</span>
                         </span>
@@ -2692,6 +2793,243 @@ export const ReceptionistPortal = () => {
           MODALS
          ======================================================== */}
 
+      {/* CREATE NEW RESERVATION MODAL (Matching Table Columns Exactly) */}
+      {newReservationModalOpen && (
+        <div 
+          className="fixed inset-0 z-[100] bg-black/60 backdrop-blur-xs flex items-center justify-center p-4 animate-in fade-in duration-150"
+          onClick={() => setNewReservationModalOpen(false)}
+        >
+          <div 
+            className="bg-white rounded-2xl max-w-lg w-full p-5 sm:p-6 border border-[#FAE0E1] shadow-2xl space-y-3.5 max-h-[92vh] overflow-y-auto no-scrollbar [scrollbar-width:none] [&::-webkit-scrollbar]:hidden animate-in zoom-in-95 duration-150"
+            onClick={(e) => e.stopPropagation()}
+          >
+            {/* Header */}
+            <div className="flex justify-between items-center border-b border-[#FAE0E1] pb-3">
+              <div>
+                <span className="text-xs font-bold uppercase tracking-wider text-[#7A6E71]">Reception Desk Booking</span>
+                <h3 className="font-serif text-2xl font-bold text-[#8F1533]">New Reservation</h3>
+              </div>
+              <button
+                type="button"
+                onClick={() => setNewReservationModalOpen(false)}
+                className="p-1.5 rounded-xl bg-[#FAF6F2] text-[#7A6E71] hover:bg-[#FAE0E1] transition-colors cursor-pointer"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            <form onSubmit={handleCreateNewReservation} className="space-y-3">
+              {/* Row 1: Booking ID & Table Number */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 sm:gap-4">
+                <div>
+                  <div className="flex items-center justify-between mb-1">
+                    <label className="text-xs font-bold uppercase text-[#7A6E71]">Booking ID</label>
+                    <span className="text-[10px] font-semibold text-[#8F1533] bg-[#FDE8EC] px-2 py-0.5 rounded-full border border-[#FCD2D9]">
+                      Auto-generated
+                    </span>
+                  </div>
+                  <input
+                    type="text"
+                    readOnly
+                    placeholder="e.g. RES-013"
+                    value={newReservationForm.id || ''}
+                    className="w-full py-2 px-3 rounded-xl border border-[#FAE0E1] text-xs font-mono font-bold text-[#8F1533] bg-[#FAF6F2] cursor-default focus:outline-none select-all"
+                  />
+                </div>
+
+                <div>
+                  <label className="text-xs font-bold uppercase text-[#7A6E71] block mb-1">Table Number</label>
+                  <select
+                    value={newReservationForm.tableNo}
+                    onChange={(e) => setNewReservationForm({ ...newReservationForm, tableNo: e.target.value })}
+                    className="w-full py-2 px-3 rounded-xl border border-[#FAE0E1] text-xs font-bold text-[#2D2528] focus:ring-2 focus:ring-[#8F1533]"
+                  >
+                    {['T01', 'T02', 'T03', 'T04', 'T05', 'T06', 'T07', 'T08', 'T09', 'T10', 'T11', 'T12', 'T14', 'T16'].map(tbl => (
+                      <option key={tbl} value={tbl}>Table {tbl}</option>
+                    ))}
+                  </select>
+                </div>
+              </div>
+
+              {/* Row 2: Customer Name & Contact Number */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 sm:gap-4">
+                <div>
+                  <label className="text-xs font-bold uppercase text-[#7A6E71] block mb-1">Customer Name</label>
+                  <input
+                    type="text"
+                    required
+                    placeholder="e.g. Sophia Montgomery"
+                    value={newReservationForm.customerName}
+                    onChange={(e) => setNewReservationForm({ ...newReservationForm, customerName: e.target.value })}
+                    className="w-full py-2 px-3 rounded-xl border border-[#FAE0E1] text-xs font-medium focus:ring-2 focus:ring-[#8F1533]"
+                  />
+                </div>
+
+                <div>
+                  <label className="text-xs font-bold uppercase text-[#7A6E71] block mb-1">Contact Number</label>
+                  <input
+                    type="tel"
+                    required
+                    placeholder="e.g. +91 98765 43210"
+                    value={newReservationForm.contactNumber}
+                    onChange={(e) => setNewReservationForm({ ...newReservationForm, contactNumber: e.target.value })}
+                    className="w-full py-2 px-3 rounded-xl border border-[#FAE0E1] text-xs font-medium focus:ring-2 focus:ring-[#8F1533]"
+                  />
+                </div>
+              </div>
+
+              {/* Row 3: Booking Date & Booking Time */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 sm:gap-4">
+                <div>
+                  <label className="text-xs font-bold uppercase text-[#7A6E71] block mb-1">Booking Date</label>
+                  <input
+                    type="text"
+                    required
+                    placeholder="e.g. 16 Nov 2026"
+                    value={newReservationForm.date}
+                    onChange={(e) => setNewReservationForm({ ...newReservationForm, date: e.target.value })}
+                    className="w-full py-2 px-3 rounded-xl border border-[#FAE0E1] text-xs font-semibold focus:ring-2 focus:ring-[#8F1533]"
+                  />
+                </div>
+
+                <div>
+                  <label className="text-xs font-bold uppercase text-[#7A6E71] block mb-1">Booking Time</label>
+                  <input
+                    type="text"
+                    required
+                    placeholder="e.g. 07:00 PM"
+                    value={newReservationForm.time}
+                    onChange={(e) => setNewReservationForm({ ...newReservationForm, time: e.target.value })}
+                    className="w-full py-2 px-3 rounded-xl border border-[#FAE0E1] text-xs font-semibold focus:ring-2 focus:ring-[#8F1533]"
+                  />
+                </div>
+              </div>
+
+              {/* Row 4: No. of Guests & Dining Type */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 sm:gap-4">
+                <div>
+                  <label className="text-xs font-bold uppercase text-[#7A6E71] block mb-1">No. of Guests</label>
+                  <select
+                    value={newReservationForm.guests}
+                    onChange={(e) => setNewReservationForm({ ...newReservationForm, guests: e.target.value })}
+                    className="w-full py-2 px-3 rounded-xl border border-[#FAE0E1] text-xs font-semibold focus:ring-2 focus:ring-[#8F1533]"
+                  >
+                    {[1, 2, 3, 4, 5, 6, 7, 8, 10, 12].map(num => (
+                      <option key={num} value={num}>{num} {num === 1 ? 'Guest' : 'Guests'}</option>
+                    ))}
+                  </select>
+                </div>
+
+                <div>
+                  <label className="text-xs font-bold uppercase text-[#7A6E71] block mb-1">Dining Type</label>
+                  <select
+                    value={newReservationForm.diningType}
+                    onChange={(e) => setNewReservationForm({ ...newReservationForm, diningType: e.target.value })}
+                    className="w-full py-2 px-3 rounded-xl border border-[#FAE0E1] text-xs font-semibold focus:ring-2 focus:ring-[#8F1533]"
+                  >
+                    <option value="Indoor">Indoor</option>
+                    <option value="Outdoor">Outdoor</option>
+                    <option value="Private Dining">Private Dining</option>
+                    <option value="Terrace">Terrace</option>
+                    <option value="Rooftop">Rooftop</option>
+                  </select>
+                </div>
+              </div>
+
+              {/* Row 5: Booking Status & Payment Method */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 sm:gap-4">
+                <div>
+                  <label className="text-xs font-bold uppercase text-[#7A6E71] block mb-1">Booking Status</label>
+                  <select
+                    value={newReservationForm.status}
+                    onChange={(e) => setNewReservationForm({ ...newReservationForm, status: e.target.value })}
+                    className="w-full py-2 px-3 rounded-xl border border-[#FAE0E1] text-xs font-semibold focus:ring-2 focus:ring-[#8F1533]"
+                  >
+                    <option value="Confirmed">Confirmed</option>
+                    <option value="Pending">Pending</option>
+                    <option value="Checked-in">Checked-in</option>
+                    <option value="Completed">Completed</option>
+                    <option value="Cancelled">Cancelled</option>
+                  </select>
+                </div>
+
+                <div>
+                  <label className="text-xs font-bold uppercase text-[#7A6E71] block mb-1">Payment Method</label>
+                  <select
+                    value={newReservationForm.paymentMethod}
+                    onChange={(e) => setNewReservationForm({ ...newReservationForm, paymentMethod: e.target.value })}
+                    className="w-full py-2 px-3 rounded-xl border border-[#FAE0E1] text-xs font-semibold focus:ring-2 focus:ring-[#8F1533]"
+                  >
+                    <option value="Online">Online</option>
+                    <option value="Cash">Cash</option>
+                    <option value="Card">Card</option>
+                    <option value="UPI">UPI</option>
+                  </select>
+                </div>
+              </div>
+
+              {/* Row 6: Payment Status & Approx Amount (₹) */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 sm:gap-4">
+                <div>
+                  <label className="text-xs font-bold uppercase text-[#7A6E71] block mb-1">Payment Status</label>
+                  <select
+                    value={newReservationForm.paymentStatus}
+                    onChange={(e) => setNewReservationForm({ ...newReservationForm, paymentStatus: e.target.value })}
+                    className="w-full py-2 px-3 rounded-xl border border-[#FAE0E1] text-xs font-semibold focus:ring-2 focus:ring-[#8F1533]"
+                  >
+                    <option value="Paid">Paid</option>
+                    <option value="Pending">Pending</option>
+                    <option value="Collected">Collected</option>
+                    <option value="Failed">Failed</option>
+                  </select>
+                </div>
+
+                <div>
+                  <label className="text-xs font-bold uppercase text-[#7A6E71] block mb-1">Approx Amount (₹)</label>
+                  <input
+                    type="number"
+                    placeholder="e.g. 500"
+                    value={newReservationForm.amount.replace(/\D/g, '')}
+                    onChange={(e) => setNewReservationForm({ ...newReservationForm, amount: `₹${e.target.value}` })}
+                    className="w-full py-2 px-3 rounded-xl border border-[#FAE0E1] text-xs font-bold text-[#2D2528] focus:ring-2 focus:ring-[#8F1533]"
+                  />
+                </div>
+              </div>
+
+              {/* Row 7: Special Requests */}
+              <div>
+                <label className="text-xs font-bold uppercase text-[#7A6E71] block mb-1">Special Requests / Notes</label>
+                <input
+                  type="text"
+                  placeholder="e.g. Birthday Celebration, Window table, etc."
+                  value={newReservationForm.specialRequest}
+                  onChange={(e) => setNewReservationForm({ ...newReservationForm, specialRequest: e.target.value })}
+                  className="w-full py-2 px-3 rounded-xl border border-[#FAE0E1] text-xs font-medium focus:ring-2 focus:ring-[#8F1533]"
+                />
+              </div>
+
+              {/* Footer */}
+              <div className="flex items-center justify-end gap-3 pt-2.5 border-t border-[#FAE0E1]">
+                <button
+                  type="button"
+                  onClick={() => setNewReservationModalOpen(false)}
+                  className="px-4 py-2 rounded-xl border border-[#FAE0E1] text-xs font-semibold text-[#7A6E71] hover:bg-[#FAF6F2] cursor-pointer"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  className="px-6 py-2 bg-[#AC1F3D] hover:bg-[#8F1533] text-white rounded-xl text-xs font-bold shadow-md flex items-center gap-1.5 cursor-pointer transition-colors"
+                >
+                  <Plus className="w-4 h-4 stroke-[2.5]" />
+                  <span>Create Reservation</span>
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
       {/* VIEW BOOKING DETAILS MODAL (MATCHING REFERENCE IMAGE 1 EXACTLY) */}
               {viewBookingDetailsModal && (
                 <div 
@@ -2741,7 +3079,7 @@ export const ReceptionistPortal = () => {
                               <div className="flex items-center">
                                 <span className="w-32 text-[#7A6E71] shrink-0 font-medium">Email</span>
                                 <span className="text-[#7A6E71] mr-2">:</span>
-                                <span className="font-semibold text-xs sm:text-[13px] truncate">{viewBookingDetailsModal.email}</span>
+                                <span className="font-semibold text-[11px] sm:text-xs truncate">{viewBookingDetailsModal.email}</span>
                               </div>
                               <div className="flex items-center">
                                 <span className="w-32 text-[#7A6E71] shrink-0 font-medium">Contact Number</span>
@@ -2776,7 +3114,7 @@ export const ReceptionistPortal = () => {
                               <div className="flex items-center">
                                 <span className="w-32 text-[#7A6E71] shrink-0 font-medium">Transaction ID</span>
                                 <span className="text-[#7A6E71] mr-2">:</span>
-                                <span className="font-hanken font-semibold text-xs sm:text-[13px] text-[#2D2528]">{viewBookingDetailsModal.transactionId || 'TXN123456789'}</span>
+                                <span className="font-hanken font-semibold text-[11px] sm:text-xs text-[#2D2528]">{viewBookingDetailsModal.transactionId || 'TXN123456789'}</span>
                               </div>
                             </div>
                           </div>
@@ -2839,39 +3177,56 @@ export const ReceptionistPortal = () => {
                             </div>
                             
                             <div className="space-y-2.5">
-                              {/* Row 1 Actions: Check-in first, then Checkout */}
+                              {/* Row 1 Actions: Dynamic Check-in/Checkout Button + Confirm Button side by side */}
                               <div className="grid grid-cols-2 gap-2.5">
-                                <button
-                                  type="button"
-                                  onClick={() => handleModalCheckIn(viewBookingDetailsModal)}
-                                  className="px-3.5 py-2 rounded-xl border border-emerald-600 text-emerald-700 bg-emerald-50/40 hover:bg-emerald-600 hover:text-white text-xs sm:text-sm font-semibold flex items-center justify-center gap-1.5 transition-colors cursor-pointer shadow-2xs"
-                                >
-                                  <LogIn className="w-4 h-4" />
-                                  <span>Check-in</span>
-                                </button>
+                                {viewBookingDetailsModal?.status === 'Checked-in' ? (
+                                  <button
+                                    type="button"
+                                    onClick={() => handleModalCheckout(viewBookingDetailsModal.id)}
+                                    className="px-3.5 py-2.5 rounded-xl border border-[#AC1F3D] text-[#8F1533] bg-[#FAE0E1]/40 hover:bg-[#AC1F3D] hover:text-white text-xs sm:text-sm font-semibold flex items-center justify-center gap-1.5 transition-all cursor-pointer shadow-2xs"
+                                    title="Checkout Customer"
+                                  >
+                                    <LogOut className="w-4 h-4 text-[#AC1F3D] group-hover:text-white" />
+                                    <span>Checkout</span>
+                                  </button>
+                                ) : viewBookingDetailsModal?.status === 'Completed' || viewBookingDetailsModal?.status === 'Checked-out' ? (
+                                  <button
+                                    type="button"
+                                    disabled
+                                    className="px-3.5 py-2.5 rounded-xl border border-gray-300 text-gray-400 bg-gray-50 text-xs sm:text-sm font-semibold flex items-center justify-center gap-1.5 cursor-not-allowed"
+                                  >
+                                    <Check className="w-4 h-4" />
+                                    <span>Checked Out</span>
+                                  </button>
+                                ) : (
+                                  <button
+                                    type="button"
+                                    onClick={() => handleModalCheckIn(viewBookingDetailsModal)}
+                                    className="px-3.5 py-2.5 rounded-xl border border-emerald-600 text-emerald-700 bg-emerald-50/50 hover:bg-emerald-600 hover:text-white text-xs sm:text-sm font-semibold flex items-center justify-center gap-1.5 transition-all cursor-pointer shadow-2xs"
+                                    title="Check-in Customer"
+                                  >
+                                    <LogIn className="w-4 h-4" />
+                                    <span>Check-in</span>
+                                  </button>
+                                )}
 
-                                <button
-                                  type="button"
-                                  onClick={() => handleModalCheckout(viewBookingDetailsModal.id)}
-                                  className="px-3.5 py-2 rounded-xl border border-[#AC1F3D] text-[#8F1533] bg-[#FAE0E1]/30 hover:bg-[#AC1F3D] hover:text-white text-xs sm:text-sm font-semibold flex items-center justify-center gap-1.5 transition-colors cursor-pointer shadow-2xs"
-                                >
-                                  <LogOut className="w-4 h-4" />
-                                  <span>Checkout</span>
-                                </button>
-                              </div>
-
-                              {/* Row 2 Actions: Confirm Reservation, Reschedule, Cancel */}
-                              <div className="grid grid-cols-3 gap-2">
                                 <button
                                   type="button"
                                   onClick={() => handleModalConfirm(viewBookingDetailsModal.id)}
-                                  className="px-2 py-2 rounded-xl bg-[#AC1F3D] hover:bg-[#8F1533] text-white text-xs font-semibold flex items-center justify-center gap-1 transition-colors cursor-pointer shadow-xs whitespace-nowrap"
+                                  className={`px-3.5 py-2.5 rounded-xl text-xs sm:text-sm font-semibold flex items-center justify-center gap-1.5 transition-all cursor-pointer shadow-xs whitespace-nowrap ${
+                                    viewBookingDetailsModal?.status === 'Confirmed'
+                                      ? 'bg-emerald-700 hover:bg-emerald-800 text-white'
+                                      : 'bg-[#AC1F3D] hover:bg-[#8F1533] text-white'
+                                  }`}
                                   title="Confirm Reservation"
                                 >
-                                  <Check className="w-3.5 h-3.5 shrink-0" />
-                                  <span className="truncate">Confirm</span>
+                                  <Check className="w-4 h-4 shrink-0 text-white" />
+                                  <span>{viewBookingDetailsModal?.status === 'Confirmed' ? 'Confirmed' : 'Confirm'}</span>
                                 </button>
+                              </div>
 
+                              {/* Row 2 Actions: Reschedule & Cancel side by side */}
+                              <div className="grid grid-cols-2 gap-2.5">
                                 <button
                                   type="button"
                                   onClick={() => {
@@ -2879,7 +3234,7 @@ export const ReceptionistPortal = () => {
                                     setViewBookingDetailsModal(null);
                                     setRescheduleBookingModal(current);
                                   }}
-                                  className="px-2 py-2 rounded-xl border border-[#FAE0E1] hover:border-[#AC1F3D] text-[#2D2528] text-xs font-semibold flex items-center justify-center gap-1 transition-colors cursor-pointer"
+                                  className="px-3 py-2 rounded-xl border border-[#FAE0E1] hover:border-[#AC1F3D] hover:bg-[#FAF0F2] text-[#2D2528] text-xs sm:text-sm font-semibold flex items-center justify-center gap-1.5 transition-all cursor-pointer bg-white shadow-2xs"
                                 >
                                   <Calendar className="w-3.5 h-3.5 text-[#D94B68] shrink-0" />
                                   <span>Reschedule</span>
@@ -2888,7 +3243,7 @@ export const ReceptionistPortal = () => {
                                 <button
                                   type="button"
                                   onClick={() => handleModalCancel(viewBookingDetailsModal.id)}
-                                  className="px-2 py-2 rounded-xl border border-[#FAE0E1] hover:border-red-500 hover:text-red-600 text-[#2D2528] text-xs font-semibold flex items-center justify-center gap-1 transition-colors cursor-pointer"
+                                  className="px-3 py-2 rounded-xl border border-rose-200 hover:border-red-500 hover:bg-red-50 text-red-600 text-xs sm:text-sm font-semibold flex items-center justify-center gap-1.5 transition-all cursor-pointer bg-white shadow-2xs"
                                 >
                                   <XCircle className="w-3.5 h-3.5 text-red-600 shrink-0" />
                                   <span>Cancel</span>

@@ -2,7 +2,18 @@ import React, { useState, useMemo, useEffect } from 'react';
 import { Link } from 'react-router-dom';
 import { useAuth } from '../../hooks/useAuth';
 import CustomerNavTabs from '../../components/layout/CustomerNavTabs';
+import OrderPaymentModal from '../../components/common/OrderPaymentModal';
+import FoodTypeSymbol, { resolveDishIsVeg } from '../../components/common/FoodTypeSymbol';
 import { useAppStore } from '../../store/store';
+import {
+  readVerifiedQrSession,
+  readOrderStage,
+  writeOrderStage,
+  readPaymentReceipt,
+  writePaymentReceipt,
+  normalizeTableCode,
+  QR_ORDER_ID_KEY
+} from '../../utils/orderFlowStorage';
 import {
   Calendar,
   Clock,
@@ -226,7 +237,12 @@ const SwipeableOrderRow = ({ item, onInitiateDelete, renderOrderTypeBadge }) => 
 
       {/* Order Details */}
       <td className="py-4 px-4 text-[#2D2224] font-medium">
-        {item.details}
+        <div className="flex items-center gap-2">
+          {item.type !== 'booking' && !String(item.details || '').toLowerCase().startsWith('table ') && (
+            <FoodTypeSymbol isVeg={resolveDishIsVeg(item.details, item.veg)} size="sm" />
+          )}
+          <span>{item.details}</span>
+        </div>
       </td>
 
       {/* Qty */}
@@ -239,6 +255,145 @@ const SwipeableOrderRow = ({ item, onInitiateDelete, renderOrderTypeBadge }) => 
         ₹{Number(item.amount || 0).toFixed(2)}
       </td>
     </tr>
+  );
+};
+
+// Swipeable mobile card component (Swipe left/right or tap Trash triggers delete confirmation)
+const SwipeableMobileOrderCard = ({ item, onInitiateDelete, renderOrderTypeBadge }) => {
+  const [startX, setStartX] = useState(0);
+  const [startY, setStartY] = useState(0);
+  const [offsetX, setOffsetX] = useState(0);
+  const [isDragging, setIsDragging] = useState(false);
+  const [isHorizontalLocked, setIsHorizontalLocked] = useState(false);
+
+  const resetDrag = () => {
+    setIsDragging(false);
+    setIsHorizontalLocked(false);
+    setOffsetX(0);
+  };
+
+  const finalizeDrag = () => {
+    if (!isDragging) return;
+    const triggered = Math.abs(offsetX) > 55;
+    resetDrag();
+    if (triggered) {
+      onInitiateDelete(item);
+    }
+  };
+
+  const handleTouchStart = (e) => {
+    if (e.target.closest('button')) return;
+    setStartX(e.touches[0].clientX);
+    setStartY(e.touches[0].clientY);
+    setIsDragging(true);
+    setIsHorizontalLocked(false);
+  };
+
+  const handleTouchMove = (e) => {
+    if (!isDragging) return;
+    const diffX = e.touches[0].clientX - startX;
+    const diffY = e.touches[0].clientY - startY;
+
+    if (!isHorizontalLocked) {
+      if (Math.abs(diffY) > 10 && Math.abs(diffY) > Math.abs(diffX)) {
+        resetDrag();
+        return;
+      }
+      if (Math.abs(diffX) > 8) {
+        setIsHorizontalLocked(true);
+      } else {
+        return;
+      }
+    }
+
+    const clamped = Math.max(-130, Math.min(130, diffX));
+    setOffsetX(clamped);
+  };
+
+  const handleMouseDown = (e) => {
+    if (e.button !== 0 || e.target.closest('button')) return;
+    setStartX(e.clientX);
+    setStartY(e.clientY);
+    setIsDragging(true);
+    setIsHorizontalLocked(true);
+  };
+
+  const handleMouseMove = (e) => {
+    if (!isDragging) return;
+    const diffX = e.clientX - startX;
+    setOffsetX(Math.max(-130, Math.min(130, diffX)));
+  };
+
+  const isDeleteThreshold = Math.abs(offsetX) > 40;
+
+  return (
+    <div
+      onTouchStart={handleTouchStart}
+      onTouchMove={handleTouchMove}
+      onTouchEnd={finalizeDrag}
+      onTouchCancel={resetDrag}
+      onMouseDown={handleMouseDown}
+      onMouseMove={handleMouseMove}
+      onMouseUp={finalizeDrag}
+      onMouseLeave={() => { if (isDragging) finalizeDrag(); }}
+      className={`rounded-2xl border p-3.5 space-y-2 select-none touch-pan-y ${
+        isDeleteThreshold
+          ? 'bg-[#FEECEB] border-[#DC2626]'
+          : item.isPending
+          ? 'bg-[#FFFBEB]/70 border-[#FDE68A]'
+          : 'bg-[#FFFCFA] border-[#EFE6DE]'
+      }`}
+      style={{
+        transform: offsetX !== 0 ? `translateX(${offsetX}px)` : 'none',
+        transition: isDragging ? 'none' : 'transform 0.22s ease, background-color 0.2s ease',
+      }}
+    >
+      <div className="flex items-start justify-between gap-2">
+        <div className="min-w-0 flex-1">
+          <div className="flex items-center gap-2">
+            {item.type !== 'booking' && !String(item.details || '').toLowerCase().startsWith('table ') && (
+              <FoodTypeSymbol isVeg={resolveDishIsVeg(item.details, item.veg)} size="sm" />
+            )}
+            <p className="font-semibold text-sm text-[#2D2224] leading-snug">
+              {item.details}
+            </p>
+          </div>
+          <div className="flex items-center gap-1.5 text-[11px] text-[#796B6E] mt-1">
+            <Calendar className="w-3 h-3 text-[#D84E5F] shrink-0" />
+            <span className="truncate">{item.dateTime}</span>
+          </div>
+        </div>
+        <div className="text-right shrink-0">
+          <span className="font-bold text-sm text-[#5B1121]">
+            ₹{Number(item.amount || 0).toFixed(2)}
+          </span>
+        </div>
+      </div>
+
+      <div className="flex items-center justify-between gap-2 pt-1.5 border-t border-[#F5EDE8]">
+        <div className="flex items-center gap-2 flex-wrap">
+          {renderOrderTypeBadge(item.type)}
+          <span className="text-[11px] font-semibold px-2.5 py-0.5 rounded-full bg-[#FAF0EB] text-[#5B1121]">
+            Qty: {item.qty}
+          </span>
+          {isDeleteThreshold && (
+            <span className="text-[10px] font-bold text-[#DC2626] uppercase tracking-wide">
+              Release to Delete
+            </span>
+          )}
+        </div>
+
+        <button
+          type="button"
+          onClick={() => onInitiateDelete(item)}
+          aria-label={`Remove ${item.details}`}
+          className="p-1.5 rounded-full text-[#9E7C76] hover:text-[#DC2626] hover:bg-[#FEECEB] transition-colors cursor-pointer"
+          title="Remove item"
+        >
+          <Trash2 className="w-3.5 h-3.5" />
+        </button>
+      </div>
+    </div>
   );
 };
 
@@ -282,7 +437,21 @@ const MENU_PRICE_LOOKUP = {
 
 export const CustomerOrdersPage = () => {
   const { currentUser } = useAuth();
-  const { orders, sessions, bookings, placeOrder, deleteOrder } = useAppStore();
+  const {
+    orders,
+    sessions,
+    bookings,
+    startTableSession,
+    placeOrder,
+    updateOrderItems,
+    deleteOrder,
+    settleSessionPayment
+  } = useAppStore();
+
+  const verifiedQr = readVerifiedQrSession();
+  const [orderStage, setOrderStage] = useState(() => readOrderStage(verifiedQr));
+  const [paymentReceipt, setPaymentReceipt] = useState(() => readPaymentReceipt(verifiedQr));
+  const [paymentModalGroup, setPaymentModalGroup] = useState(null);
 
   // Header filter toggle: 'today' | 'previous'
   const [periodFilter, setPeriodFilter] = useState('today');
@@ -326,10 +495,10 @@ export const CustomerOrdersPage = () => {
     const syncPending = () => {
       try {
         const stored = localStorage.getItem('lunar_pending_dishes');
-        if (stored) {
-          setPendingDishes(JSON.parse(stored));
-        }
-      } catch (e) {}
+        setPendingDishes(stored ? JSON.parse(stored) : []);
+      } catch (e) {
+        setPendingDishes([]);
+      }
     };
 
     syncPending();
@@ -410,6 +579,7 @@ export const CustomerOrdersPage = () => {
             details: p.name,
             qty: qty,
             price: price,
+            veg: resolveDishIsVeg(p.name, p.veg),
             amount: Number((price * qty).toFixed(2)),
             period: 'today',
             isNew: true,
@@ -437,6 +607,9 @@ export const CustomerOrdersPage = () => {
               existing.rawOrderId = order.id;
               existing.originalOrder = order;
             }
+            if (typeof existing.veg !== 'boolean') {
+              existing.veg = resolveDishIsVeg(item.name, item.veg);
+            }
           } else {
             activeDishesMap.set(dishKey, {
               id: `${order.id}-${idx}`,
@@ -446,6 +619,7 @@ export const CustomerOrdersPage = () => {
               details: item.name,
               qty: qty,
               price: price,
+              veg: resolveDishIsVeg(item.name, item.veg),
               amount: Number((price * qty).toFixed(2)),
               period: 'today',
               originalOrder: order,
@@ -477,6 +651,7 @@ export const CustomerOrdersPage = () => {
                 details: menuDish.name,
                 qty: 1,
                 price: menuDish.price,
+                veg: resolveDishIsVeg(menuDish.name),
                 amount: menuDish.price,
                 period: 'today',
                 isNew: true
@@ -753,12 +928,37 @@ export const CustomerOrdersPage = () => {
       localStorage.setItem('lunar_pending_dishes', JSON.stringify(updated));
     }
 
-    // 2. If it has a store order ID
-    if (dishToDelete.rawOrderId && deleteOrder) {
-      deleteOrder(dishToDelete.rawOrderId);
+    // 2. If it has a store order ID, remove only this dish (or delete order if empty)
+    if (dishToDelete.rawOrderId) {
+      const targetOrd = orders?.find(o => o.id === dishToDelete.rawOrderId);
+      const targetName = (dishToDelete.details || '').toLowerCase();
+      if (targetOrd && Array.isArray(targetOrd.items) && targetOrd.items.length > 1 && updateOrderItems) {
+        const remaining = targetOrd.items.filter(it => (it.name || '').toLowerCase() !== targetName);
+        if (remaining.length > 0) {
+          updateOrderItems(targetOrd.id, remaining);
+        } else if (deleteOrder) {
+          deleteOrder(targetOrd.id);
+        }
+      } else if (deleteOrder) {
+        deleteOrder(dishToDelete.rawOrderId);
+      }
     }
 
-    // Also remove from table ordered dishes so green tick clears on MenuPage
+    // Keep MenuPage QR selection synced if a dish is explicitly removed from My Orders
+    try {
+      const qrRaw = sessionStorage.getItem('lunar_qr_selected_dishes');
+      if (qrRaw) {
+        const parsed = JSON.parse(qrRaw);
+        if (parsed && Array.isArray(parsed.items)) {
+          parsed.items = parsed.items.filter(
+            it => (it.name || '').toLowerCase() !== (dishToDelete.details || '').toLowerCase()
+          );
+          sessionStorage.setItem('lunar_qr_selected_dishes', JSON.stringify(parsed));
+        }
+      }
+    } catch (e) {}
+
+    // Also remove from table ordered dishes if present
     try {
       const cleanTable = String(activeTable || 'T08').replace(/^Table\s*/i, '').trim();
       const activeTableKey = `lunar_ordered_dishes_${cleanTable}`;
@@ -777,6 +977,99 @@ export const CustomerOrdersPage = () => {
     setDishToDelete(null);
     setDeleteSuccessToast(`"${deletedName}" removed from your order.`);
     setTimeout(() => setDeleteSuccessToast(''), 3500);
+  };
+
+  const getGroupScope = (group) =>
+    verifiedQr || {
+      userId: currentUser?.id || null,
+      bookingId: group?.bookingId || null,
+      tableNo: normalizeTableCode(group?.tableNumber) || null
+    };
+
+  const handleOrdersPlace = (group) => {
+    const scope = getGroupScope(group);
+    const cleanTable = normalizeTableCode(group?.tableNumber) || normalizeTableCode(activeTable) || 'T08';
+    const groupItems = filterGroupItems(group?.items || []);
+
+    if (cleanTable && groupItems.length > 0 && placeOrder) {
+      const activeSession =
+        sessions?.find(
+          (s) =>
+            s.status === 'Active' &&
+            (normalizeTableCode(s.tableNumber) === cleanTable ||
+              normalizeTableCode(s.tableId) === cleanTable)
+        ) || null;
+
+      const sessionId = activeSession
+        ? activeSession.sessionId
+        : startTableSession?.({
+            tableNumber: cleanTable,
+            guestName: currentUser?.name || group?.bookingDetails?.customerName || 'Guest',
+            guestPhone: currentUser?.phone || group?.bookingDetails?.contactNumber || '',
+            partySize: parseInt(group?.guests || group?.bookingDetails?.guests, 10) || 2,
+            reservationId: group?.bookingId || null,
+            advancePaid: Number(group?.bookingDetails?.paidAmount || group?.bookingDetails?.bookingDepositAmount || 0)
+          });
+
+      const orderItems = groupItems.map((it, idx) => {
+        const qty = Number(it.qty) || 1;
+        const unitPrice = Number(it.price) || (qty > 0 ? Number(it.amount) / qty : 0) || 0;
+        return {
+          id: `dish-${(it.details || 'item').toLowerCase().replace(/[^a-z0-9]/g, '-')}-${idx}`,
+          name: it.details,
+          price: unitPrice,
+          qty,
+          veg: resolveDishIsVeg(it.details, it.veg),
+          notes: `Customer QR Order for Table ${cleanTable}`
+        };
+      });
+
+      const existingOrderId = sessionStorage.getItem(QR_ORDER_ID_KEY);
+      const existingOrder = existingOrderId ? orders?.find((o) => o.id === existingOrderId) : null;
+
+      if (existingOrder && updateOrderItems) {
+        updateOrderItems(existingOrder.id, orderItems);
+      } else if (sessionId) {
+        const newOrderId = placeOrder({
+          sessionId,
+          tableNumber: cleanTable,
+          items: orderItems,
+          placedBy: currentUser?.name ? `Customer (${currentUser.name})` : 'Customer',
+          waiter: activeSession?.waiter || 'Julian Vance'
+        });
+        try {
+          if (newOrderId) sessionStorage.setItem(QR_ORDER_ID_KEY, newOrderId);
+        } catch (e) {}
+      }
+    }
+
+    setOrderStage('placed');
+    writeOrderStage(scope, 'placed');
+  };
+
+  const handleOrdersComplete = (group) => {
+    const scope = getGroupScope(group);
+    setOrderStage('completed');
+    writeOrderStage(scope, 'completed');
+  };
+
+  const handleOrdersProceedToPayment = (group, groupItems, groupTotal) => {
+    setPaymentModalGroup({
+      group,
+      items: groupItems,
+      total: groupTotal
+    });
+  };
+
+  const handleOrdersPaymentSuccess = (receipt) => {
+    if (userSession?.sessionId && settleSessionPayment) {
+      settleSessionPayment(userSession.sessionId, receipt.paymentMethod, 0);
+    }
+    const scope = getGroupScope(paymentModalGroup?.group);
+    setPaymentReceipt(receipt);
+    setOrderStage('paid');
+    writePaymentReceipt(scope, receipt);
+    writeOrderStage(scope, 'paid');
   };
 
   // Render Badge helper
@@ -820,15 +1113,15 @@ export const CustomerOrdersPage = () => {
 
   return (
     <div className="bg-[#FAF7F2] min-h-screen pb-20 font-hanken">
-      <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 pt-8 space-y-7">
+      <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 pt-5 sm:pt-8 space-y-5 sm:space-y-7">
 
         {/* Navigation tabs for Customer Portal */}
         <CustomerNavTabs
           rightElement={
             <Link
-              to={activeTable ? `/menu?table=${activeTable}` : '/menu'}
-              className="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-[#671628] hover:bg-[#521120] text-white text-xs font-semibold shadow-xs transition-all hover:scale-105 active:scale-95 cursor-pointer"
-              title="Open Food Menu to order dishes"
+              to="/menu"
+              className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-4 py-2 rounded-full bg-[#671628] hover:bg-[#521120] text-white text-xs font-semibold shadow-xs transition-all hover:scale-105 active:scale-95 cursor-pointer"
+              title="Browse Food Menu"
             >
               <UtensilsCrossed className="w-3.5 h-3.5 text-[#FABE24]" />
               <span>Explore Food Menu</span>
@@ -837,24 +1130,24 @@ export const CustomerOrdersPage = () => {
         />
 
         {/* Header matching Reference Image */}
-        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 pt-1">
+        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3.5 sm:gap-4 pt-1">
           <div>
-            <span className="text-xs font-bold uppercase tracking-wider text-[#671628] block mb-1">
+            <span className="text-[11px] sm:text-xs font-bold uppercase tracking-wider text-[#671628] block mb-1">
               YOUR ACCOUNT
             </span>
-            <h1 className="font-serif text-3xl sm:text-4xl font-bold text-[#5B1121] tracking-tight">
+            <h1 className="font-serif text-2xl sm:text-4xl font-bold text-[#5B1121] tracking-tight leading-tight">
               My Orders & Table Dining
             </h1>
-            <p className="text-[#6E6466] text-sm sm:text-[15px] mt-1 font-sans">
+            <p className="text-[#6E6466] text-xs sm:text-[15px] mt-1 font-sans">
               View your past orders and table reservations.
             </p>
           </div>
 
           {/* Top Right Toggle Pills: Today vs Previous */}
-          <div className="flex items-center gap-2 self-start sm:self-auto">
+          <div className="grid grid-cols-2 sm:flex items-center gap-2 w-full sm:w-auto sm:self-auto">
             <button
               onClick={() => setPeriodFilter('today')}
-              className={`px-4 sm:px-5 py-2 rounded-full text-xs sm:text-sm font-semibold flex items-center gap-2 transition cursor-pointer ${periodFilter === 'today'
+              className={`px-4 sm:px-5 py-2 rounded-full text-xs sm:text-sm font-semibold flex items-center justify-center gap-2 transition cursor-pointer ${periodFilter === 'today'
                   ? 'bg-[#671628] text-white shadow-xs'
                   : 'bg-white border border-[#E5DDD9] text-[#4A3B32] hover:bg-[#FAF7F2]'
                 }`}
@@ -865,7 +1158,7 @@ export const CustomerOrdersPage = () => {
 
             <button
               onClick={() => setPeriodFilter('previous')}
-              className={`px-4 sm:px-5 py-2 rounded-full text-xs sm:text-sm font-semibold flex items-center gap-2 transition cursor-pointer ${periodFilter === 'previous'
+              className={`px-4 sm:px-5 py-2 rounded-full text-xs sm:text-sm font-semibold flex items-center justify-center gap-2 transition cursor-pointer ${periodFilter === 'previous'
                   ? 'bg-[#671628] text-white shadow-xs'
                   : 'bg-white border border-[#E5DDD9] text-[#4A3B32] hover:bg-[#FAF7F2]'
                 }`}
@@ -877,52 +1170,52 @@ export const CustomerOrdersPage = () => {
         </div>
 
         {/* Category Filter Tabs */}
-        <div className="flex items-center gap-2 sm:gap-3 flex-wrap">
+        <div className="grid grid-cols-2 sm:flex items-center gap-2 sm:gap-3 sm:flex-wrap">
           {/* All Orders */}
           <button
             onClick={() => setActiveTab('all')}
-            className={`px-4 sm:px-5 py-2 rounded-full text-xs sm:text-sm font-medium flex items-center gap-2 transition cursor-pointer ${activeTab === 'all'
+            className={`px-3 sm:px-5 py-2 rounded-full text-xs sm:text-sm font-medium flex items-center justify-center gap-1.5 sm:gap-2 whitespace-nowrap transition cursor-pointer ${activeTab === 'all'
                 ? 'bg-[#671628] text-white shadow-xs'
                 : 'bg-white border border-[#671628]/35 text-[#671628] hover:bg-[#671628]/5'
               }`}
           >
-            <Utensils className="w-4 h-4" />
+            <Utensils className="w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0" />
             <span>All Orders ({tabCounts.all})</span>
           </button>
 
           {/* Dining Orders */}
           <button
             onClick={() => setActiveTab('dining')}
-            className={`px-4 sm:px-5 py-2 rounded-full text-xs sm:text-sm font-medium flex items-center gap-2 transition cursor-pointer ${activeTab === 'dining'
+            className={`px-3 sm:px-5 py-2 rounded-full text-xs sm:text-sm font-medium flex items-center justify-center gap-1.5 sm:gap-2 whitespace-nowrap transition cursor-pointer ${activeTab === 'dining'
                 ? 'bg-[#671628] text-white shadow-xs'
                 : 'bg-white border border-[#671628]/35 text-[#671628] hover:bg-[#671628]/5'
               }`}
           >
-            <Utensils className="w-4 h-4" />
+            <Utensils className="w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0" />
             <span>Dining Orders ({tabCounts.dining})</span>
           </button>
 
           {/* Table Bookings */}
           <button
             onClick={() => setActiveTab('booking')}
-            className={`px-4 sm:px-5 py-2 rounded-full text-xs sm:text-sm font-medium flex items-center gap-2 transition cursor-pointer ${activeTab === 'booking'
+            className={`px-3 sm:px-5 py-2 rounded-full text-xs sm:text-sm font-medium flex items-center justify-center gap-1.5 sm:gap-2 whitespace-nowrap transition cursor-pointer ${activeTab === 'booking'
                 ? 'bg-[#671628] text-white shadow-xs'
                 : 'bg-white border border-[#671628]/35 text-[#671628] hover:bg-[#671628]/5'
               }`}
           >
-            <Calendar className="w-4 h-4" />
+            <Calendar className="w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0" />
             <span>Table Bookings ({tabCounts.booking})</span>
           </button>
 
           {/* Cancelled */}
           <button
             onClick={() => setActiveTab('cancelled')}
-            className={`px-4 sm:px-5 py-2 rounded-full text-xs sm:text-sm font-medium flex items-center gap-2 transition cursor-pointer ${activeTab === 'cancelled'
+            className={`px-3 sm:px-5 py-2 rounded-full text-xs sm:text-sm font-medium flex items-center justify-center gap-1.5 sm:gap-2 whitespace-nowrap transition cursor-pointer ${activeTab === 'cancelled'
                 ? 'bg-[#671628] text-white shadow-xs'
                 : 'bg-white border border-[#671628]/35 text-[#671628] hover:bg-[#671628]/5'
               }`}
           >
-            <X className="w-4 h-4" />
+            <X className="w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0" />
             <span>Cancelled ({tabCounts.cancelled})</span>
           </button>
         </div>
@@ -962,61 +1255,61 @@ export const CustomerOrdersPage = () => {
               return (
                 <div
                   key={group.id}
-                  className="bg-white rounded-3xl p-5 sm:p-7 shadow-[0_4px_24px_rgba(0,0,0,0.03)] border border-[#EFE7E4] space-y-4"
+                  className="bg-white rounded-2xl sm:rounded-3xl p-4 sm:p-7 shadow-[0_4px_24px_rgba(0,0,0,0.03)] border border-[#EFE7E4] space-y-3.5 sm:space-y-4"
                 >
                   {/* Card Top Header */}
                   <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-3 pb-3 border-b border-[#FAF0EB]">
-                    <div className="flex flex-col gap-1.5">
-                      <div className="flex items-center gap-2.5 flex-wrap">
-                        <span className={`w-2.5 h-2.5 rounded-full ${group.status === 'Cancelled' ? 'bg-[#DC2626]' : 'bg-[#671628]'}`} />
+                    <div className="flex flex-col gap-2 sm:gap-1.5">
+                      <div className="flex items-center gap-2 sm:gap-2.5 flex-wrap">
+                        <span className={`w-2.5 h-2.5 rounded-full shrink-0 ${group.status === 'Cancelled' ? 'bg-[#DC2626]' : 'bg-[#671628]'}`} />
                         <h3 className="font-serif font-bold text-base sm:text-lg text-[#2D2224]">
                           {group.title}
                         </h3>
-                        <span className="text-xs bg-[#FAF0EB] text-[#671628] font-bold px-2.5 py-0.5 rounded-full border border-[#671628]/15">
+                        <span className="text-[11px] sm:text-xs bg-[#FAF0EB] text-[#671628] font-bold px-2.5 py-0.5 rounded-full border border-[#671628]/15">
                           Table {group.tableNumber}
                         </span>
-                        <span className="text-xs bg-[#F5EFEB] text-[#553E42] font-semibold px-2 py-0.5 rounded-md">
+                        <span className="text-[11px] sm:text-xs bg-[#F5EFEB] text-[#553E42] font-semibold px-2 py-0.5 rounded-md">
                           Booking #{group.bookingId}
                         </span>
                         {group.status === 'Active Request' ? (
-                          <span className="text-xs bg-[#ECFDF5] text-[#065F46] font-bold px-2.5 py-0.5 rounded-full border border-[#A7F3D0] flex items-center gap-1.5">
+                          <span className="text-[11px] sm:text-xs bg-[#ECFDF5] text-[#065F46] font-bold px-2.5 py-0.5 rounded-full border border-[#A7F3D0] flex items-center gap-1.5">
                             <span className="w-1.5 h-1.5 rounded-full bg-[#10B981] animate-pulse" />
                             <span>Active Request</span>
                           </span>
                         ) : group.status === 'Cancelled' ? (
-                          <span className="text-xs bg-[#FEECEB] text-[#DC2626] font-semibold px-2.5 py-0.5 rounded-full border border-[#FCD6D6]">
+                          <span className="text-[11px] sm:text-xs bg-[#FEECEB] text-[#DC2626] font-semibold px-2.5 py-0.5 rounded-full border border-[#FCD6D6]">
                             Cancelled
                           </span>
                         ) : (
-                          <span className="text-xs bg-[#F4F0EC] text-[#7A6B6E] font-semibold px-2.5 py-0.5 rounded-full">
+                          <span className="text-[11px] sm:text-xs bg-[#F4F0EC] text-[#7A6B6E] font-semibold px-2.5 py-0.5 rounded-full">
                             Completed
                           </span>
                         )}
                       </div>
 
                       {/* Booking Reservation Details Subtitle */}
-                      <div className="flex items-center gap-3 text-xs text-[#796B6E] flex-wrap font-sans">
+                      <div className="flex items-center gap-x-3 gap-y-1.5 text-[11px] sm:text-xs text-[#796B6E] flex-wrap font-sans">
                         {group.date && (
                           <span className="flex items-center gap-1">
-                            <Calendar className="w-3.5 h-3.5 text-[#671628]" />
+                            <Calendar className="w-3.5 h-3.5 text-[#671628] shrink-0" />
                             <span>{group.date}</span>
                           </span>
                         )}
                         {group.time && (
                           <span className="flex items-center gap-1">
-                            <Clock className="w-3.5 h-3.5 text-[#671628]" />
+                            <Clock className="w-3.5 h-3.5 text-[#671628] shrink-0" />
                             <span>{group.time}</span>
                           </span>
                         )}
                         {group.guests && (
                           <span className="flex items-center gap-1">
-                            <Users className="w-3.5 h-3.5 text-[#671628]" />
+                            <Users className="w-3.5 h-3.5 text-[#671628] shrink-0" />
                             <span>{group.guests}</span>
                           </span>
                         )}
                         {group.area && (
                           <span className="flex items-center gap-1">
-                            <MapPin className="w-3.5 h-3.5 text-[#671628]" />
+                            <MapPin className="w-3.5 h-3.5 text-[#671628] shrink-0" />
                             <span>{group.area}</span>
                           </span>
                         )}
@@ -1024,32 +1317,77 @@ export const CustomerOrdersPage = () => {
                     </div>
 
                     {/* RHS Action Buttons */}
-                    <div className="flex items-center gap-2 self-start sm:self-auto flex-wrap">
+                    <div className="flex items-center gap-2 w-full sm:w-auto sm:self-auto flex-wrap">
                       {group.period === 'today' ? (
-                        <div className="inline-flex items-center rounded-full bg-[#671628] text-white shadow-xs overflow-hidden border border-[#521120]">
-                          <Link
-                            to="/customer/invoice"
-                            className="inline-flex items-center gap-2 pl-4 sm:pl-5 pr-2.5 py-2 text-xs sm:text-sm font-semibold hover:bg-black/10 transition-colors"
-                            title="Proceed to Payment"
-                          >
-                            <CreditCard className="w-4 h-4 text-[#FABE24]" />
-                            <span>Payment</span>
-                          </Link>
+                        <div className={`w-full sm:w-auto inline-flex items-center justify-between sm:justify-start rounded-full text-white shadow-xs overflow-hidden border ${
+                          orderStage === 'paid'
+                            ? 'bg-emerald-600 border-emerald-700'
+                            : orderStage === 'placed'
+                            ? 'bg-[#D97706] border-[#B45309]'
+                            : orderStage === 'selecting'
+                            ? 'bg-[#10B981] border-[#059669]'
+                            : 'bg-[#671628] border-[#521120]'
+                        }`}>
+                          {orderStage === 'selecting' && (
+                            <button
+                              type="button"
+                              onClick={() => handleOrdersPlace(group)}
+                              disabled={groupItems.length === 0}
+                              className="flex-1 sm:flex-initial inline-flex items-center justify-center sm:justify-start gap-2 pl-4 sm:pl-5 pr-2.5 py-2 text-xs sm:text-sm font-semibold hover:bg-black/10 disabled:opacity-50 transition-colors cursor-pointer"
+                            >
+                              <CheckCircle2 className="w-4 h-4 text-white" />
+                              <span>Place Order</span>
+                            </button>
+                          )}
+
+                          {orderStage === 'placed' && (
+                            <button
+                              type="button"
+                              onClick={() => handleOrdersComplete(group)}
+                              className="flex-1 sm:flex-initial inline-flex items-center justify-center sm:justify-start gap-2 pl-4 sm:pl-5 pr-2.5 py-2 text-xs sm:text-sm font-semibold hover:bg-black/10 transition-colors cursor-pointer"
+                            >
+                              <CheckCircle2 className="w-4 h-4 text-white" />
+                              <span>Complete Order</span>
+                            </button>
+                          )}
+
+                          {orderStage === 'completed' && (
+                            <button
+                              type="button"
+                              onClick={() => handleOrdersProceedToPayment(group, groupItems, groupTotal)}
+                              className="flex-1 sm:flex-initial inline-flex items-center justify-center sm:justify-start gap-2 pl-4 sm:pl-5 pr-2.5 py-2 text-xs sm:text-sm font-semibold hover:bg-black/10 transition-colors cursor-pointer"
+                            >
+                              <CreditCard className="w-4 h-4 text-[#FABE24]" />
+                              <span>Proceed to Payment</span>
+                            </button>
+                          )}
+
+                          {orderStage === 'paid' && (
+                            <button
+                              type="button"
+                              onClick={() => handleOrdersProceedToPayment(group, groupItems, groupTotal)}
+                              className="flex-1 sm:flex-initial inline-flex items-center justify-center sm:justify-start gap-2 pl-4 sm:pl-5 pr-2.5 py-2 text-xs sm:text-sm font-semibold hover:bg-black/10 transition-colors cursor-pointer"
+                            >
+                              <CheckCircle2 className="w-4 h-4 text-white" />
+                              <span>Payment Confirmation</span>
+                            </button>
+                          )}
+
                           <div className="w-[1px] h-4 bg-white/25" />
                           <button
                             type="button"
                             onClick={() => toggleCard(group.id)}
-                            className="inline-flex items-center justify-center pl-2 pr-3 sm:pr-3.5 py-2 hover:bg-black/10 transition-colors text-white cursor-pointer"
+                            className="inline-flex items-center justify-center pl-2.5 pr-3.5 py-2 hover:bg-black/10 transition-colors text-white cursor-pointer"
                             title={isCardOpen ? "Hide Table" : "Show Table"}
                           >
-                            <ChevronDown className={`w-4 h-4 text-[#FABE24] transition-transform duration-200 ${isCardOpen ? 'rotate-180' : ''}`} />
+                            <ChevronDown className={`w-4 h-4 text-white transition-transform duration-200 ${isCardOpen ? 'rotate-180' : ''}`} />
                           </button>
                         </div>
                       ) : (
-                        <div className="flex items-center gap-2">
+                        <div className="flex items-center justify-between sm:justify-start gap-2 w-full sm:w-auto">
                           <Link
                             to={`/customer/invoice?table=${group.tableNumber}&booking=${group.bookingId}`}
-                            className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full border border-[#671628]/30 bg-white hover:bg-[#FAF0EB] text-[#671628] text-xs font-semibold transition-all shadow-2xs"
+                            className="inline-flex items-center justify-center gap-1.5 px-3.5 py-1.5 rounded-full border border-[#671628]/30 bg-white hover:bg-[#FAF0EB] text-[#671628] text-xs font-semibold transition-all shadow-2xs"
                             title="View Receipt & Invoice"
                           >
                             <CreditCard className="w-3.5 h-3.5 text-[#671628]" />
@@ -1058,7 +1396,7 @@ export const CustomerOrdersPage = () => {
                           <button
                             type="button"
                             onClick={() => toggleCard(group.id)}
-                            className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-[#671628] hover:bg-[#521120] text-white text-xs font-semibold shadow-xs transition-all cursor-pointer"
+                            className="inline-flex items-center justify-center gap-1.5 px-3.5 py-1.5 rounded-full bg-[#671628] hover:bg-[#521120] text-white text-xs font-semibold shadow-xs transition-all cursor-pointer"
                           >
                             <span>{isCardOpen ? "Hide Table" : "Show Table"}</span>
                             <ChevronDown className={`w-3.5 h-3.5 text-[#FABE24] transition-transform duration-200 ${isCardOpen ? 'rotate-180' : ''}`} />
@@ -1068,13 +1406,13 @@ export const CustomerOrdersPage = () => {
                     </div>
                   </div>
 
-                  {/* Card Body: Table Bookings Tab vs Food Orders Table */}
+                  {/* Card Body: Table Bookings Tab vs Food Orders */}
                   {activeTab === 'booking' ? (
-                    <div className="bg-[#FAF0EB]/60 rounded-2xl p-5 border border-[#671628]/15 space-y-3">
+                    <div className="bg-[#FAF0EB]/60 rounded-2xl p-4 sm:p-5 border border-[#671628]/15 space-y-3">
                       <div className="flex items-center justify-between flex-wrap gap-2">
                         <div className="flex items-center gap-2">
                           <CalendarCheck className="w-5 h-5 text-[#671628]" />
-                          <span className="font-serif font-bold text-base text-[#5B1121]">Confirmed Table Reservation</span>
+                          <span className="font-serif font-bold text-sm sm:text-base text-[#5B1121]">Confirmed Table Reservation</span>
                         </div>
                         <Link
                           to="/customer/bookings"
@@ -1084,7 +1422,7 @@ export const CustomerOrdersPage = () => {
                           <ExternalLink className="w-3.5 h-3.5" />
                         </Link>
                       </div>
-                      <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs pt-1">
+                      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-3 text-xs pt-1">
                         <div className="bg-white p-3 rounded-xl border border-[#EFE7E4]">
                           <span className="text-[#796B6E] block mb-1">Date & Time</span>
                           <span className="font-bold text-[#2D2224]">{group.date} • {group.time}</span>
@@ -1104,8 +1442,38 @@ export const CustomerOrdersPage = () => {
                       </div>
                     </div>
                   ) : isCardOpen ? (
-                    <div className="space-y-4 animate-in fade-in slide-in-from-top-2 duration-200">
-                      <div className="overflow-x-auto">
+                    <div className="space-y-3.5 sm:space-y-4 animate-in fade-in slide-in-from-top-2 duration-200">
+                      {/* Mobile Order Items Cards (< md) - Swipe left/right or tap Trash to remove */}
+                      <div className="md:hidden overflow-hidden space-y-2.5">
+                        {groupItems.length === 0 ? (
+                          <div className="bg-[#FAF5F2] rounded-2xl p-5 border border-[#EFE6DE] text-center space-y-2 text-[#75696B]">
+                            <Utensils className="w-6 h-6 text-[#671628]/40 mx-auto" />
+                            <p className="text-xs font-medium">
+                              No dishes ordered yet for Table {group.tableNumber}.
+                            </p>
+                            {group.period === 'today' && (
+                              <Link
+                                to={`/qr?table=${group.tableNumber}`}
+                                className="inline-block text-xs text-[#671628] font-bold underline hover:text-[#521120]"
+                              >
+                                Scan Table QR to Order Dishes
+                              </Link>
+                            )}
+                          </div>
+                        ) : (
+                          groupItems.map((item) => (
+                            <SwipeableMobileOrderCard
+                              key={item.id}
+                              item={item}
+                              onInitiateDelete={(dish) => setDishToDelete(dish)}
+                              renderOrderTypeBadge={renderOrderTypeBadge}
+                            />
+                          ))
+                        )}
+                      </div>
+
+                      {/* Desktop Orders Table (md+) - Unchanged */}
+                      <div className="hidden md:block overflow-x-auto">
                         <table className="w-full text-left border-collapse min-w-[780px]">
                           <thead>
                             <tr className="bg-[#FAF0EB] text-[#4A2D33] text-xs sm:text-sm font-semibold">
@@ -1125,10 +1493,10 @@ export const CustomerOrdersPage = () => {
                                     <span className="font-medium">No dishes ordered yet for Table {group.tableNumber}.</span>
                                     {group.period === 'today' && (
                                       <Link
-                                        to={`/menu?table=${group.tableNumber}`}
+                                        to={`/qr?table=${group.tableNumber}`}
                                         className="text-xs text-[#671628] font-bold underline hover:text-[#521120]"
                                       >
-                                        Explore Food Menu to order dishes
+                                        Scan Table QR to Order Dishes
                                       </Link>
                                     )}
                                   </div>
@@ -1149,17 +1517,17 @@ export const CustomerOrdersPage = () => {
                       </div>
 
                       {/* Footer */}
-                      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pt-3 border-t border-[#F5EDE8]">
+                      <div className="flex flex-row flex-wrap sm:flex-nowrap items-center justify-between gap-3 pt-3 border-t border-[#F5EDE8]">
                         <div className="flex items-center gap-1.5 text-xs text-[#796B6E]">
-                          <Info className="w-4 h-4 text-[#796B6E]" />
+                          <Info className="w-4 h-4 text-[#796B6E] shrink-0" />
                           <span>
                             {groupItems.length} {groupItems.length === 1 ? 'order item' : 'order items'} recorded for Table {group.tableNumber}
                           </span>
                         </div>
 
-                        <div className="flex items-center gap-3 self-end sm:self-auto">
+                        <div className="flex items-center gap-2.5 sm:gap-3 ml-auto">
                           <span className="text-xs sm:text-sm font-medium text-[#796B6E]">Total Spent</span>
-                          <div className="bg-[#FAF0EB] text-[#5B1121] px-4 py-1.5 rounded-2xl font-bold text-base sm:text-lg">
+                          <div className="bg-[#FAF0EB] text-[#5B1121] px-3.5 sm:px-4 py-1.5 rounded-2xl font-bold text-sm sm:text-lg">
                             ₹{groupTotal.toFixed(2)}
                           </div>
                         </div>
@@ -1168,11 +1536,11 @@ export const CustomerOrdersPage = () => {
                   ) : (
                     <div
                       onClick={() => toggleCard(group.id)}
-                      className="py-3.5 px-4 rounded-2xl bg-[#FAF0EB]/60 hover:bg-[#FAF0EB] text-[#671628] flex items-center justify-between text-xs sm:text-sm cursor-pointer transition-all border border-[#671628]/10 group"
+                      className="py-3 px-3.5 sm:py-3.5 sm:px-4 rounded-2xl bg-[#FAF0EB]/60 hover:bg-[#FAF0EB] text-[#671628] flex flex-wrap items-center justify-between gap-2 text-xs sm:text-sm cursor-pointer transition-all border border-[#671628]/10 group"
                       title="Click to expand orders table"
                     >
-                      <div className="flex items-center gap-2">
-                        <Utensils className="w-4 h-4 text-[#D84E5F]" />
+                      <div className="flex items-center gap-2 flex-wrap">
+                        <Utensils className="w-4 h-4 text-[#D84E5F] shrink-0" />
                         <span className="font-semibold text-[#5B1121]">
                           {groupItems.length} orders recorded
                         </span>
@@ -1180,7 +1548,7 @@ export const CustomerOrdersPage = () => {
                           • Total Spent: <strong className="text-[#5B1121]">₹{groupTotal.toFixed(2)}</strong>
                         </span>
                       </div>
-                      <span className="text-xs font-semibold text-[#671628] group-hover:underline flex items-center gap-1.5">
+                      <span className="text-xs font-semibold text-[#671628] group-hover:underline flex items-center gap-1.5 ml-auto">
                         <span>View Orders Table</span>
                         <ChevronDown className="w-3.5 h-3.5 text-[#671628]" />
                       </span>
@@ -1227,6 +1595,21 @@ export const CustomerOrdersPage = () => {
             </div>
           </div>
         )}
+
+        <OrderPaymentModal
+          isOpen={Boolean(paymentModalGroup)}
+          onClose={() => setPaymentModalGroup(null)}
+          tableNumber={paymentModalGroup?.group?.tableNumber || activeTable || 'T01'}
+          bookingId={paymentModalGroup?.group?.bookingId || ''}
+          orderId={sessionStorage.getItem(QR_ORDER_ID_KEY) || ''}
+          items={paymentModalGroup?.items || []}
+          totalAmount={paymentModalGroup?.total || 0}
+          customerName={currentUser?.name || 'Guest'}
+          customerEmail={currentUser?.email || ''}
+          customerPhone={currentUser?.phone || ''}
+          initialReceipt={orderStage === 'paid' ? paymentReceipt : null}
+          onPaymentSuccess={handleOrdersPaymentSuccess}
+        />
 
       </div>
     </div>

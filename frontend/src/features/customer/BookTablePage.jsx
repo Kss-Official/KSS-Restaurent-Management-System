@@ -5,6 +5,7 @@ import { useNavigate, useLocation, Link } from 'react-router-dom';
 import { useAuth } from '../../hooks/useAuth';
 import { useAppStore } from '../../store/store';
 import { generateBookingId } from '../../utils/helpers';
+import { getTableBookingAmount, loadRazorpayCheckout } from '../../utils/razorpay';
 import { 
   Calendar, 
   Clock, 
@@ -40,7 +41,6 @@ import {
   AlertCircle,
   Info,
   CreditCard,
-  Wallet,
   QrCode,
   Building2,
   Lock,
@@ -57,7 +57,7 @@ const indoorTables = [
     seats: ['S1', 'S2'],
     area: 'Northwest Salon',
     desc: 'Intimate two-guest table along the northwest corridor with warm golden glow',
-    image: '/table_thumb_t01.jpg',
+    image: '/table_thumb_t01.jpg?v=2',
     position: { top: '31.7%', left: '19.1%' }
   },
   {
@@ -68,7 +68,7 @@ const indoorTables = [
     seats: ['S1', 'S2'],
     area: 'West Archway Promenade',
     desc: 'Cozy two-guest round table beside the architectural wall sconces',
-    image: '/table_thumb_t02.jpg',
+    image: '/table_thumb_t02.jpg?v=2',
     position: { top: '52.1%', left: '18.0%' }
   },
   {
@@ -79,7 +79,7 @@ const indoorTables = [
     seats: ['S1', 'S2'],
     area: 'Southwest Terrace',
     desc: 'Spacious two-guest table beside the lush indoor palm arrangements',
-    image: '/table_thumb_t03.jpg',
+    image: '/table_thumb_t03.jpg?v=2',
     position: { top: '75.9%', left: '15.8%' }
   },
   {
@@ -90,7 +90,7 @@ const indoorTables = [
     seats: ['S1', 'S2', 'S3', 'S4'],
     area: 'Grand Chandelier Aisle (North)',
     desc: 'Central four-guest round dining table directly below the crystal chandelier',
-    image: '/table_thumb_t04.jpg',
+    image: '/table_thumb_t04.jpg?v=2',
     position: { top: '32.2%', left: '41.3%' }
   },
   {
@@ -101,7 +101,7 @@ const indoorTables = [
     seats: ['S1', 'S2', 'S3', 'S4'],
     area: 'Central Marble Atrium',
     desc: 'Prime central round dining table with burgundy velvet armchairs & grand view',
-    image: '/table_thumb_t05.jpg',
+    image: '/table_thumb_t05.jpg?v=2',
     position: { top: '52.5%', left: '38.1%' }
   },
   {
@@ -112,18 +112,18 @@ const indoorTables = [
     seats: ['S1', 'S2', 'S3', 'S4'],
     area: 'Foyer Garden Aisle',
     desc: 'Four-guest round table flanking the palm greenery and main dining hall view',
-    image: '/table_thumb_t06.jpg',
+    image: '/table_thumb_t06.jpg?v=2',
     position: { top: '76.6%', left: '39.0%' }
   },
   {
     id: 'T07',
     name: 'Table T07',
-    type: '4-Seater',
-    capacity: 4,
-    seats: ['S1', 'S2', 'S3', 'S4'],
+    type: '6-Seater',
+    capacity: 6,
+    seats: ['S1', 'S2', 'S3', 'S4', 'S5', 'S6'],
     area: 'Northeast Banquet Corner',
-    desc: 'Square four-guest table framed by illuminated archways and marble reflections',
-    image: '/table_thumb_t07.jpg',
+    desc: 'Spacious rectangular six-guest banquet table framed by illuminated archways and marble reflections',
+    image: '/table_thumb_t07.jpg?v=2',
     position: { top: '31.2%', left: '72.8%' }
   },
   {
@@ -134,7 +134,7 @@ const indoorTables = [
     seats: ['S1', 'S2', 'S3', 'S4'],
     area: 'East Archway Salon',
     desc: 'Custom square dining table with plush velvet chairs near the east archways',
-    image: '/table_thumb_t08.jpg',
+    image: '/table_thumb_t08.jpg?v=2',
     position: { top: '52.3%', left: '58.3%' }
   },
   {
@@ -145,7 +145,7 @@ const indoorTables = [
     seats: ['S1', 'S2', 'S3', 'S4', 'S5', 'S6'],
     area: 'Southeast Grand Banquet',
     desc: 'Six-guest rectangular banquet table for celebrations and dinner parties',
-    image: '/table_thumb_t09.jpg',
+    image: '/table_thumb_t09.jpg?v=2',
     position: { top: '77.4%', left: '66.2%' }
   },
   {
@@ -156,7 +156,7 @@ const indoorTables = [
     seats: ['S1', 'S2', 'S3', 'S4', 'S5', 'S6'],
     area: 'East VIP Promenade',
     desc: 'Spacious rectangular six-guest banquet table overlooking the grand double doors',
-    image: '/table_thumb_t10.jpg',
+    image: '/table_thumb_t10.jpg?v=2',
     position: { top: '53.0%', left: '82.9%' }
   }
 ];
@@ -171,7 +171,7 @@ const outdoorTables = [
     seats: ['S1', 'S2'],
     area: 'Balcony Promenade West',
     desc: 'Intimate two-guest table along the rooftop balustrade overlooking the glittering skyline',
-    image: '/lunar_outdoor_table_zoom.jpg',
+    image: '/lunar_outdoor_view_t11.jpg',
     position: { top: '36.8%', left: '37.6%' },
     isOutdoor: true
   },
@@ -183,7 +183,7 @@ const outdoorTables = [
     seats: ['S1', 'S2'],
     area: 'Balcony Promenade East',
     desc: 'Intimate two-guest table along the rooftop balustrade with panoramic evening views',
-    image: '/lunar_outdoor_table_zoom.jpg',
+    image: '/lunar_outdoor_view_t12.jpg',
     position: { top: '36.8%', left: '69.2%' },
     isOutdoor: true
   },
@@ -195,7 +195,7 @@ const outdoorTables = [
     seats: ['S1', 'S2', 'S3', 'S4'],
     area: 'Sunset West Terrace',
     desc: 'Four-guest round dining table beneath the lighted palm canopy on the west terrace',
-    image: '/lunar_outdoor_table_zoom.jpg',
+    image: '/lunar_outdoor_view_t13.jpg',
     position: { top: '50.6%', left: '25.2%' },
     isOutdoor: true
   },
@@ -207,7 +207,7 @@ const outdoorTables = [
     seats: ['S1', 'S2', 'S3', 'S4'],
     area: 'Central Palm Court',
     desc: 'Signature four-guest round dining table in the heart of the illuminated outdoor terrace',
-    image: '/lunar_outdoor_table_zoom.jpg',
+    image: '/lunar_outdoor_view_t14.jpg',
     position: { top: '46.8%', left: '53.4%' },
     isOutdoor: true
   },
@@ -219,7 +219,7 @@ const outdoorTables = [
     seats: ['S1', 'S2', 'S3', 'S4'],
     area: 'Skyline East Terrace',
     desc: 'Four-guest round dining table framing the glowing architectural glass facade & lanterns',
-    image: '/lunar_outdoor_table_zoom.jpg',
+    image: '/lunar_outdoor_view_t15.jpg',
     position: { top: '52.0%', left: '81.2%' },
     isOutdoor: true
   },
@@ -231,7 +231,7 @@ const outdoorTables = [
     seats: ['S1', 'S2', 'S3', 'S4', 'S5', 'S6'],
     area: 'Grand Skyline VIP Banquet',
     desc: 'Prime six-guest round banquet table with red and white roses centerpiece',
-    image: '/lunar_outdoor_table_zoom.jpg',
+    image: '/lunar_outdoor_table_6seater.jpg',
     position: { top: '74.5%', left: '53.4%' },
     isOutdoor: true
   }
@@ -338,6 +338,7 @@ const Chair3DViewInside = ({ table, seat, onBack, onConfirmSeat }) => {
     const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: false, powerPreference: 'high-performance' });
     renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
     renderer.setSize(width, height);
+    renderer.domElement.style.touchAction = 'none';
     container.innerHTML = '';
     container.appendChild(renderer.domElement);
 
@@ -454,9 +455,15 @@ const Chair3DViewInside = ({ table, seat, onBack, onConfirmSeat }) => {
       renderer.setSize(w, h);
     };
 
+    const preventTouchScroll = (e) => {
+      if (e.cancelable) e.preventDefault();
+    };
+
     container.addEventListener('pointerdown', onPointerDown);
+    container.addEventListener('touchmove', preventTouchScroll, { passive: false });
     window.addEventListener('pointermove', onPointerMove);
     window.addEventListener('pointerup', onPointerUp);
+    window.addEventListener('pointercancel', onPointerUp);
     container.addEventListener('wheel', onWheel, { passive: false });
     window.addEventListener('resize', handleResize);
 
@@ -489,8 +496,10 @@ const Chair3DViewInside = ({ table, seat, onBack, onConfirmSeat }) => {
     return () => {
       cancelAnimationFrame(reqId);
       container.removeEventListener('pointerdown', onPointerDown);
+      container.removeEventListener('touchmove', preventTouchScroll);
       window.removeEventListener('pointermove', onPointerMove);
       window.removeEventListener('pointerup', onPointerUp);
+      window.removeEventListener('pointercancel', onPointerUp);
       container.removeEventListener('wheel', onWheel);
       window.removeEventListener('resize', handleResize);
       geometry.dispose();
@@ -504,7 +513,7 @@ const Chair3DViewInside = ({ table, seat, onBack, onConfirmSeat }) => {
   }, [seat, table.id, table.capacity, isOutdoor, povImage]);
 
   return (
-    <div className="relative w-full h-full min-h-[520px] sm:min-h-[600px] rounded-[28px] overflow-hidden border border-[#EADBCC] shadow-xs flex flex-col justify-between select-none bg-[#140D0E] animate-in fade-in duration-300">
+    <div className="relative w-full h-full min-h-[440px] sm:min-h-[600px] rounded-[24px] sm:rounded-[28px] overflow-hidden border border-[#EADBCC] shadow-xs flex flex-col justify-between select-none touch-none overscroll-contain bg-[#140D0E] animate-in fade-in duration-300">
       
       {/* Three.js 360° Spherical Panoramic Canvas Container */}
       <div
@@ -600,7 +609,7 @@ const Chair3DViewInside = ({ table, seat, onBack, onConfirmSeat }) => {
       </div>
 
       {/* Bottom Action Footer inside 3D Card */}
-      <div className="relative z-20 p-4 sm:p-5 bg-gradient-to-t from-black/95 via-black/75 to-transparent flex items-center justify-between gap-4">
+      <div className="relative z-20 p-4 sm:p-5 bg-gradient-to-t from-black/95 via-black/75 to-transparent flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 sm:gap-4 pointer-events-none">
         <div className="text-white text-xs">
           <p className="font-bold text-[#FABE24] text-sm">Chair {seat} Perspective • {perspective.facing}</p>
           <p className="text-white/85 text-[11.5px]">{perspective.note}</p>
@@ -609,7 +618,7 @@ const Chair3DViewInside = ({ table, seat, onBack, onConfirmSeat }) => {
         <button
           type="button"
           onClick={() => onConfirmSeat(seat)}
-          className="bg-[#FABE24] hover:bg-[#E5AC18] text-[#2B181C] font-bold text-xs px-4 py-2 rounded-full shadow-lg hover:scale-105 active:scale-95 transition-all flex items-center gap-1.5 cursor-pointer shrink-0"
+          className="pointer-events-auto w-full sm:w-auto justify-center bg-[#FABE24] hover:bg-[#E5AC18] text-[#2B181C] font-bold text-xs px-4 py-2.5 sm:py-2 rounded-full shadow-lg hover:scale-105 active:scale-95 transition-all flex items-center gap-1.5 cursor-pointer shrink-0"
         >
           <Check className="w-3.5 h-3.5 stroke-[3]" />
           <span>Confirm Chair {seat}</span>
@@ -673,6 +682,7 @@ const Table360ExperienceView = ({
     const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: false, powerPreference: 'high-performance' });
     renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
     renderer.setSize(width, height);
+    renderer.domElement.style.touchAction = 'none';
     container.innerHTML = '';
     container.appendChild(renderer.domElement);
 
@@ -776,9 +786,15 @@ const Table360ExperienceView = ({
       renderer.setSize(w, h);
     };
 
+    const preventTouchScroll = (e) => {
+      if (e.cancelable) e.preventDefault();
+    };
+
     container.addEventListener('pointerdown', onPointerDown);
+    container.addEventListener('touchmove', preventTouchScroll, { passive: false });
     window.addEventListener('pointermove', onPointerMove);
     window.addEventListener('pointerup', onPointerUp);
+    window.addEventListener('pointercancel', onPointerUp);
     container.addEventListener('wheel', onWheel, { passive: false });
     window.addEventListener('resize', handleResize);
 
@@ -800,8 +816,10 @@ const Table360ExperienceView = ({
     return () => {
       cancelAnimationFrame(reqId);
       container.removeEventListener('pointerdown', onPointerDown);
+      container.removeEventListener('touchmove', preventTouchScroll);
       window.removeEventListener('pointermove', onPointerMove);
       window.removeEventListener('pointerup', onPointerUp);
+      window.removeEventListener('pointercancel', onPointerUp);
       container.removeEventListener('wheel', onWheel);
       window.removeEventListener('resize', handleResize);
       geometry.dispose();
@@ -845,7 +863,7 @@ const Table360ExperienceView = ({
   const tableShiftX = -cameraAngle.yaw * 1.55;
 
   return (
-    <div className="relative w-full h-full min-h-[520px] sm:min-h-[600px] rounded-[28px] overflow-hidden border border-[#EADBCC] shadow-xs flex flex-col justify-between select-none bg-[#140D0E] animate-in fade-in duration-300">
+    <div className="relative w-full h-full min-h-[440px] sm:min-h-[600px] rounded-[24px] sm:rounded-[28px] overflow-hidden border border-[#EADBCC] shadow-xs flex flex-col justify-between select-none bg-[#140D0E] animate-in fade-in duration-300">
       
       {/* Three.js 3D WebGL Cylindrical Panoramic Canvas */}
       <div
@@ -1050,6 +1068,7 @@ const Continuous3DHallScene = ({
   setIsZoomingOut
 }) => {
   const containerRef = useRef(null);
+  const stageRef = useRef(null);
   const worldRef = useRef(null);
   const isOutdoor = diningPreference === 'Outdoor Dining' || Boolean(tables && tables[0]?.isOutdoor);
   const overviewImage = isOutdoor ? '/lunar_outdoor_floor_hd.jpg' : '/lunar_hall_overview_hd.jpg';
@@ -1068,6 +1087,17 @@ const Continuous3DHallScene = ({
   const panOffset = useRef({ x: 0, y: 0 });
   const [isDragging, setIsDragging] = useState(false);
   const dragStart = useRef({ x: 0, y: 0 });
+
+  // Lock touch-scroll inside the 3D stage area on mobile so dragging moves only the 3D scene
+  useEffect(() => {
+    const stage = stageRef.current;
+    if (!stage) return;
+    const preventTouchScroll = (e) => {
+      if (e.cancelable) e.preventDefault();
+    };
+    stage.addEventListener('touchmove', preventTouchScroll, { passive: false });
+    return () => stage.removeEventListener('touchmove', preventTouchScroll);
+  }, []);
 
   // Directly apply hardware-accelerated 3D transform to DOM without React re-render overhead
   const applyTransform = () => {
@@ -1213,6 +1243,19 @@ const Continuous3DHallScene = ({
     try {
       e.currentTarget.releasePointerCapture?.(e.pointerId);
     } catch {}
+    if (!isZoomed && e.pointerType === 'touch') {
+      gsap.to(transformState.current, {
+        rotX: 0,
+        rotY: 0,
+        x: 0,
+        y: 0,
+        scale: 1.08,
+        duration: 0.7,
+        ease: 'power2.out',
+        overwrite: 'auto',
+        onUpdate: applyTransform
+      });
+    }
   };
 
   const handlePointerLeave = () => {
@@ -1269,29 +1312,32 @@ const Continuous3DHallScene = ({
       onPointerMove={handlePointerMove}
       onPointerUp={handlePointerUp}
       onPointerLeave={handlePointerLeave}
-      className={`rounded-[28px] overflow-hidden border border-[#EADBCC] shadow-xs relative bg-[#1F1416] flex flex-col justify-between min-h-[520px] sm:min-h-[600px] select-none touch-none ${
-        isZoomed ? 'cursor-grab active:cursor-grabbing' : ''
+      className={`rounded-[24px] sm:rounded-[28px] overflow-hidden border border-[#EADBCC] shadow-xs relative bg-[#1F1416] flex flex-col justify-between sm:min-h-[600px] select-none ${
+        isZoomed ? 'touch-none cursor-grab active:cursor-grabbing' : 'sm:touch-none'
       }`}
     >
-      {/* 3D Visual Stage: Full Edge-to-Edge Cover (Zero LHS/RHS Blank Spaces!) */}
-      {flyingToTable && (
-        <div className="absolute top-16 left-1/2 -translate-x-1/2 z-40 bg-black/90 backdrop-blur-md px-5 py-2.5 rounded-full border border-[#FABE24] shadow-[0_0_25px_rgba(250,190,36,0.7)] flex items-center gap-2.5 animate-in fade-in zoom-in-95 duration-200 pointer-events-none">
-          <Sparkles className="w-4 h-4 text-[#FABE24] animate-spin" />
-          <span className="text-white text-xs font-bold">
-            Approaching {flyingToTable.name} ({flyingToTable.type})...
-          </span>
-        </div>
-      )}
-      <div className="absolute inset-0 flex items-center justify-center overflow-hidden">
+      {/* 3D Visual Stage: Responsive 16:9 uncropped stage on mobile, Full Edge-to-Edge Cover on desktop */}
+      <div
+        ref={stageRef}
+        className={`order-2 sm:order-none relative w-full overflow-hidden flex items-center justify-center sm:absolute sm:inset-0 transition-[aspect-ratio] duration-500 touch-none overscroll-contain ${
+          isZoomed || flyingToTable
+            ? 'aspect-[4/3] sm:aspect-auto'
+            : 'aspect-[16/9] sm:aspect-auto'
+        }`}
+      >
+        {flyingToTable && (
+          <div className="absolute top-3 sm:top-16 left-1/2 -translate-x-1/2 z-40 bg-black/90 backdrop-blur-md px-4 sm:px-5 py-2 sm:py-2.5 rounded-full border border-[#FABE24] shadow-[0_0_25px_rgba(250,190,36,0.7)] flex items-center gap-2 sm:gap-2.5 animate-in fade-in zoom-in-95 duration-200 pointer-events-none whitespace-nowrap">
+            <Sparkles className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-[#FABE24] animate-spin" />
+            <span className="text-white text-[11px] sm:text-xs font-bold">
+              Approaching {flyingToTable.name} ({flyingToTable.type})...
+            </span>
+          </div>
+        )}
         <div
           ref={worldRef}
-          className="relative shrink-0 will-change-transform"
+          className="relative shrink-0 will-change-transform w-full aspect-[16/9] sm:h-full sm:min-w-full sm:min-h-full"
           style={{
-            width: '100%',
-            height: '100%',
             aspectRatio: '2048 / 1152',
-            minWidth: '100%',
-            minHeight: '100%',
             transformOrigin: '50% 50%',
             transform: 'translate3d(0%, 0%, 0px) scale(1.08)'
           }}
@@ -1304,7 +1350,7 @@ const Continuous3DHallScene = ({
             draggable={false}
           />
 
-          {/* Table Markers (Floor Overview Mode) - Authentic Clean Badges */}
+          {/* Table Markers (Floor Overview Mode) - Responsive Clean Badges */}
           {!isZoomed &&
             tables.map((table) => {
               const isReserved = isTableReserved(table.id);
@@ -1314,13 +1360,13 @@ const Continuous3DHallScene = ({
                 return (
                   <div
                     key={table.id}
-                    className={`absolute -translate-x-1/2 -translate-y-1/2 w-16 h-16 rounded-full bg-black/75 backdrop-blur-[2px] border border-white/20 flex flex-col items-center justify-center pointer-events-none shadow-lg transition-all duration-300 ${
+                    className={`absolute -translate-x-1/2 -translate-y-1/2 w-8 h-8 sm:w-16 sm:h-16 rounded-full bg-black/75 backdrop-blur-[2px] border border-white/20 flex flex-col items-center justify-center pointer-events-none shadow-lg transition-all duration-300 ${
                       flyingToTable ? 'opacity-0 scale-90' : 'opacity-85 scale-100'
                     }`}
                     style={{ top: table.position.top, left: table.position.left }}
                   >
-                    <span className="text-[10px] font-bold text-white/60 uppercase">{table.id}</span>
-                    <span className="text-[8.5px] text-[#FABE24] font-semibold">Reserved</span>
+                    <span className="text-[7.5px] sm:text-[10px] font-bold text-white/60 uppercase leading-none">{table.id}</span>
+                    <span className="text-[6px] sm:text-[8.5px] text-[#FABE24] font-semibold leading-tight">Reserved</span>
                   </div>
                 );
               }
@@ -1338,7 +1384,7 @@ const Continuous3DHallScene = ({
                   <div className="relative flex flex-col items-center group">
                     {/* Tooltip on Hover */}
                     {isHovered && (
-                      <div className="absolute -top-11 px-3 py-1 rounded-lg bg-[#2B181C]/95 text-white text-[11px] font-semibold border border-[#FABE24]/60 shadow-2xl whitespace-nowrap pointer-events-none z-30 flex items-center gap-1.5 animate-in fade-in zoom-in-95 duration-150">
+                      <div className="hidden sm:flex absolute -top-11 px-3 py-1 rounded-lg bg-[#2B181C]/95 text-white text-[11px] font-semibold border border-[#FABE24]/60 shadow-2xl whitespace-nowrap pointer-events-none z-30 items-center gap-1.5 animate-in fade-in zoom-in-95 duration-150">
                         <span>{table.name}</span>
                         <span className="text-[#FABE24]">({table.type})</span>
                         <span className="text-emerald-400 font-bold">• Click to Zoom</span>
@@ -1352,11 +1398,11 @@ const Continuous3DHallScene = ({
                         e.stopPropagation();
                         onSelectTable(table);
                       }}
-                      className="w-16 h-16 rounded-full border-none bg-transparent hover:bg-white/10 transition-all duration-200 cursor-pointer flex items-center justify-center focus:outline-hidden"
+                      className="w-9 h-9 sm:w-16 sm:h-16 rounded-full border-none bg-transparent hover:bg-white/10 transition-all duration-200 cursor-pointer flex items-center justify-center focus:outline-hidden"
                       title={`Click to zoom in and view ${table.name} (${table.type})`}
                     >
-                      <div className="w-8 h-8 rounded-full bg-black/70 backdrop-blur-md border border-[#FABE24] text-white flex items-center justify-center shadow-xl group-hover:scale-115 group-hover:shadow-[0_0_15px_rgba(250,190,36,0.6)] transition-all">
-                        <span className="text-[10px] font-bold text-[#FABE24]">{table.id}</span>
+                      <div className="w-6 h-6 sm:w-8 sm:h-8 rounded-full bg-black/75 sm:bg-black/70 backdrop-blur-md border border-[#FABE24] text-white flex items-center justify-center shadow-xl group-hover:scale-115 group-hover:shadow-[0_0_15px_rgba(250,190,36,0.6)] transition-all">
+                        <span className="text-[8px] sm:text-[10px] font-bold text-[#FABE24]">{table.id}</span>
                       </div>
                     </button>
                   </div>
@@ -1377,8 +1423,8 @@ const Continuous3DHallScene = ({
                   transformOrigin: 'center center'
                 }}
               >
-                <div className="w-11 h-11 rounded-full bg-black/90 backdrop-blur-md border-2 border-[#FABE24] flex items-center justify-center shadow-[0_0_25px_rgba(250,190,36,0.7)]">
-                  <span className="text-xs font-black text-[#FABE24]">{selectedTable.id}</span>
+                <div className="w-9 h-9 sm:w-11 sm:h-11 rounded-full bg-black/90 backdrop-blur-md border-2 border-[#FABE24] flex items-center justify-center shadow-[0_0_25px_rgba(250,190,36,0.7)]">
+                  <span className="text-[10px] sm:text-xs font-black text-[#FABE24]">{selectedTable.id}</span>
                 </div>
               </div>
 
@@ -1397,7 +1443,7 @@ const Continuous3DHallScene = ({
                     }}
                   >
                     {/* Tooltip on Hover */}
-                    <div className="mb-2 opacity-0 group-hover/chair:opacity-100 transition-opacity duration-150 pointer-events-none whitespace-nowrap bg-[#2B181C]/95 text-white text-xs font-semibold px-3 py-1 rounded-lg border border-[#FABE24]/60 shadow-2xl flex items-center gap-1.5 animate-in fade-in zoom-in-95">
+                    <div className="hidden sm:flex mb-2 opacity-0 group-hover/chair:opacity-100 transition-opacity duration-150 pointer-events-none whitespace-nowrap bg-[#2B181C]/95 text-white text-xs font-semibold px-3 py-1 rounded-lg border border-[#FABE24]/60 shadow-2xl items-center gap-1.5 animate-in fade-in zoom-in-95">
                       <Sparkles className="w-3 h-3 text-[#FABE24]" />
                       <span>Click to Sit in Chair {chair.seat} (3D POV)</span>
                     </div>
@@ -1410,24 +1456,27 @@ const Continuous3DHallScene = ({
                         e.stopPropagation();
                         onSelectChair(chair.seat);
                       }}
-                      className={`px-3 py-1.5 rounded-full flex items-center gap-1.5 shadow-2xl backdrop-blur-md transition-all duration-200 cursor-pointer hover:scale-115 active:scale-95 ${
+                      className={`px-2 py-1 sm:px-3 sm:py-1.5 rounded-full flex items-center gap-1 sm:gap-1.5 shadow-2xl backdrop-blur-md transition-all duration-200 cursor-pointer hover:scale-115 active:scale-95 ${
                         isSelected
                           ? 'bg-[#4C1824] text-white border-2 border-[#FABE24] ring-4 ring-[#FABE24]/50 shadow-[0_0_25px_rgba(250,190,36,0.8)]'
                           : 'bg-black/90 hover:bg-black text-white border border-[#FABE24]/90 hover:border-[#FABE24] shadow-xl'
                       }`}
                       title={`Click to sit in Chair ${chair.seat} (3D POV)`}
                     >
-                      <span className="w-2 h-2 rounded-full bg-[#FABE24] animate-ping" />
-                      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="w-3.5 h-3.5 text-[#FABE24]">
+                      <span className="w-1.5 h-1.5 sm:w-2 sm:h-2 rounded-full bg-[#FABE24] animate-ping" />
+                      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="w-3 h-3 sm:w-3.5 sm:h-3.5 text-[#FABE24]">
                         <path d="M19 9V6a2 2 0 0 0-2-2H7a2 2 0 0 0-2 2v3" />
                         <path d="M3 11v5a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-5a2 2 0 0 0-4 0v2H7v-2a2 2 0 0 0-4 0Z" />
                         <path d="M5 18v3" />
                         <path d="M19 18v3" />
                       </svg>
-                      <span className="font-bold text-xs text-[#FABE24]">Chair {chair.seat}</span>
-                      <span className="text-[10px] text-[#FABE24] font-semibold bg-[#FABE24]/20 px-1.5 py-0.5 rounded flex items-center gap-1">
-                        <Eye className="w-3 h-3" />
-                        <span>3D View</span>
+                      <span className="font-bold text-[10px] sm:text-xs text-[#FABE24]">
+                        <span className="sm:hidden">{chair.seat}</span>
+                        <span className="hidden sm:inline">Chair {chair.seat}</span>
+                      </span>
+                      <span className="text-[9px] sm:text-[10px] text-[#FABE24] font-semibold bg-[#FABE24]/20 px-1 sm:px-1.5 py-0.5 rounded flex items-center gap-1">
+                        <Eye className="w-2.5 h-2.5 sm:w-3 sm:h-3" />
+                        <span className="hidden sm:inline">3D View</span>
                       </span>
                     </button>
                   </div>
@@ -1438,12 +1487,12 @@ const Continuous3DHallScene = ({
         </div>
       </div>
 
-      {/* Atmospheric Subtle Vignette */}
-      <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-transparent to-black/50 pointer-events-none" />
+      {/* Atmospheric Subtle Vignette (Desktop full card overlay) */}
+      <div className="hidden sm:block absolute inset-0 bg-gradient-to-t from-black/80 via-transparent to-black/50 pointer-events-none" />
 
       {/* Top Header: Controls & Status */}
       <div 
-        className="relative z-20 p-4 sm:p-5 flex items-center justify-between flex-wrap gap-2 no-drag"
+        className="order-1 sm:order-none relative z-20 px-3.5 py-3 sm:p-5 flex items-center justify-between flex-wrap gap-2 bg-[#1F1416] sm:bg-transparent border-b border-white/10 sm:border-b-0 no-drag"
         onPointerDown={(e) => e.stopPropagation()}
       >
         {isZoomed ? (
@@ -1453,10 +1502,11 @@ const Continuous3DHallScene = ({
                 type="button"
                 onPointerDown={(e) => e.stopPropagation()}
                 onClick={onBackToFloor}
-                className="bg-black/75 hover:bg-black/95 text-white text-xs font-semibold px-4 py-2 rounded-full flex items-center gap-2 border border-[#FABE24]/40 backdrop-blur-md shadow-md transition-all cursor-pointer hover:scale-105"
+                className="bg-black/75 hover:bg-black/95 text-white text-[11px] sm:text-xs font-semibold px-3 sm:px-4 py-1.5 sm:py-2 rounded-full flex items-center gap-1.5 sm:gap-2 border border-[#FABE24]/40 backdrop-blur-md shadow-md transition-all cursor-pointer hover:scale-105"
               >
                 <ArrowLeft className="w-3.5 h-3.5 text-[#FABE24]" />
-                <span>{isOutdoor ? '← Back to Terrace View' : '← Back to Full Hall View'}</span>
+                <span className="sm:hidden">{isOutdoor ? 'Back to Terrace' : 'Back to Hall'}</span>
+                <span className="hidden sm:inline">{isOutdoor ? '← Back to Terrace View' : '← Back to Full Hall View'}</span>
               </button>
 
               <span className="text-xs font-bold text-white bg-black/65 backdrop-blur-md px-3.5 py-1.5 rounded-full border border-white/20 hidden sm:inline-block">
@@ -1464,8 +1514,8 @@ const Continuous3DHallScene = ({
               </span>
             </div>
 
-            {/* Dedicated 360 Orbit & 3D Tilt Controls: Real LHS and RHS Terrace Exploration */}
-            <div className="flex items-center gap-1.5 bg-black/80 backdrop-blur-md px-3 py-1.5 rounded-full border border-white/20 text-white text-xs">
+            {/* Dedicated 360 Orbit & 3D Tilt Controls: Real LHS and RHS Exploration */}
+            <div className="flex items-center gap-1 sm:gap-1.5 bg-black/80 backdrop-blur-md px-2.5 sm:px-3 py-1 sm:py-1.5 rounded-full border border-white/20 text-white text-[11px] sm:text-xs">
               <span className="text-[11px] text-white/70 mr-1 hidden lg:inline">360° View:</span>
               <button
                 type="button"
@@ -1483,10 +1533,11 @@ const Continuous3DHallScene = ({
                     onUpdate: applyTransform
                   });
                 }}
-                className="px-2 py-0.5 rounded-md hover:bg-white/10 font-bold text-[#FABE24] cursor-pointer"
-                title="Look Left (LHS Terrace View)"
+                className="px-1.5 sm:px-2 py-0.5 rounded-md hover:bg-white/10 font-bold text-[#FABE24] cursor-pointer"
+                title="Look Left (LHS View)"
               >
-                ◀ Left (LHS)
+                <span className="sm:hidden">◀ Left</span>
+                <span className="hidden sm:inline">◀ Left (LHS)</span>
               </button>
               <button
                 type="button"
@@ -1504,10 +1555,11 @@ const Continuous3DHallScene = ({
                     onUpdate: applyTransform
                   });
                 }}
-                className="px-2 py-0.5 rounded-md hover:bg-white/10 font-bold text-[#FABE24] cursor-pointer"
-                title="Look Right (RHS Terrace View)"
+                className="px-1.5 sm:px-2 py-0.5 rounded-md hover:bg-white/10 font-bold text-[#FABE24] cursor-pointer"
+                title="Look Right (RHS View)"
               >
-                (RHS) Right ▶
+                <span className="sm:hidden">Right ▶</span>
+                <span className="hidden sm:inline">(RHS) Right ▶</span>
               </button>
               <button
                 type="button"
@@ -1578,19 +1630,19 @@ const Continuous3DHallScene = ({
           </>
         ) : (
           <>
-            <div className="flex items-center gap-2">
-              <div className="bg-[#2B181C]/85 text-white text-xs font-semibold px-3.5 py-1.5 rounded-full flex items-center gap-2 border border-white/15 backdrop-blur-md shadow-md">
-                <Box className="w-3.5 h-3.5 text-[#FABE24]" />
+            <div className="flex items-center justify-between w-full sm:w-auto gap-2 flex-wrap">
+              <div className="bg-[#2B181C]/85 text-white text-[11px] sm:text-xs font-semibold px-3 sm:px-3.5 py-1.5 rounded-full flex items-center gap-1.5 sm:gap-2 border border-white/15 backdrop-blur-md shadow-md">
+                <Box className="w-3.5 h-3.5 text-[#FABE24] shrink-0" />
                 <span>{isOutdoor ? '3D Outdoor Sky Terrace' : '3D Interactive Dining Hall'}</span>
               </div>
 
               {/* Dining Area Toggle Pill */}
               {onToggleDiningPreference && (
-                <div className="hidden sm:flex items-center bg-black/70 backdrop-blur-md rounded-full p-0.5 border border-white/20">
+                <div className="flex items-center bg-black/70 backdrop-blur-md rounded-full p-0.5 border border-white/20">
                   <button
                     type="button"
                     onClick={() => onToggleDiningPreference('Indoor Dining')}
-                    className={`px-3 py-1 rounded-full text-[11px] font-semibold transition-all cursor-pointer ${
+                    className={`px-2.5 sm:px-3 py-1 rounded-full text-[10.5px] sm:text-[11px] font-semibold transition-all cursor-pointer ${
                       !isOutdoor
                         ? 'bg-[#4C1824] text-white shadow-xs'
                         : 'text-white/70 hover:text-white'
@@ -1601,7 +1653,7 @@ const Continuous3DHallScene = ({
                   <button
                     type="button"
                     onClick={() => onToggleDiningPreference('Outdoor Dining')}
-                    className={`px-3 py-1 rounded-full text-[11px] font-semibold transition-all cursor-pointer ${
+                    className={`px-2.5 sm:px-3 py-1 rounded-full text-[10.5px] sm:text-[11px] font-semibold transition-all cursor-pointer ${
                       isOutdoor
                         ? 'bg-[#FABE24] text-[#2B181C] shadow-xs'
                         : 'text-white/70 hover:text-white'
@@ -1626,10 +1678,13 @@ const Continuous3DHallScene = ({
       </div>
 
       {/* Bottom Info Bar & Table Selector Pills */}
-      <div className="relative z-20 p-4 sm:p-5 flex flex-col items-center gap-2.5 no-drag" onPointerDown={(e) => e.stopPropagation()}>
+      <div
+        className="order-3 sm:order-none relative z-20 px-3.5 py-3.5 sm:p-5 flex flex-col items-center gap-2.5 bg-[#1F1416] sm:bg-transparent border-t border-white/10 sm:border-t-0 no-drag"
+        onPointerDown={(e) => e.stopPropagation()}
+      >
         {/* Table Selector Pills */}
         {!isZoomed && (
-          <div className="flex items-center justify-center flex-wrap gap-2">
+          <div className="flex items-center justify-center flex-wrap gap-1.5 sm:gap-2">
             {tables.map((table) => {
               const isReserved = isTableReserved(table.id);
               return (
@@ -1638,7 +1693,7 @@ const Continuous3DHallScene = ({
                   type="button"
                   disabled={isReserved}
                   onClick={() => onSelectTable(table)}
-                  className={`px-3 py-1 rounded-full text-xs font-semibold border backdrop-blur-md transition-all cursor-pointer flex items-center gap-1.5 ${
+                  className={`px-2.5 sm:px-3 py-1 rounded-full text-[11px] sm:text-xs font-semibold border backdrop-blur-md transition-all cursor-pointer flex items-center gap-1.5 ${
                     isReserved
                       ? 'bg-black/40 text-white/40 border-white/10 cursor-not-allowed'
                       : 'bg-black/75 hover:bg-black text-[#FABE24] hover:text-white border-[#FABE24]/50 hover:border-[#FABE24] hover:scale-105 shadow-md'
@@ -1652,17 +1707,17 @@ const Continuous3DHallScene = ({
           </div>
         )}
 
-        <div className="bg-black/80 backdrop-blur-md px-6 py-2 rounded-full border border-white/20 shadow-lg flex items-center gap-3 sm:gap-6 text-xs font-medium text-white">
+        <div className="bg-black/60 sm:bg-black/80 backdrop-blur-md px-3.5 sm:px-6 py-2 rounded-2xl sm:rounded-full border border-white/15 sm:border-white/20 shadow-lg flex flex-wrap sm:flex-nowrap items-center justify-center text-center gap-2 sm:gap-6 text-[11px] sm:text-xs font-medium text-white w-full sm:w-auto">
           {isZoomed ? (
             <>
-              <Sparkles className="w-3.5 h-3.5 text-[#FABE24]" />
+              <Sparkles className="w-3.5 h-3.5 text-[#FABE24] shrink-0" />
               <span>Click any chair above to sit down & experience realistic 3D Diner POV (Drag to rotate 360°)</span>
             </>
           ) : (
             <>
               <span>{isOutdoor ? 'Click any table on the outdoor sky terrace to zoom in' : 'Click any table in the continuous 3D hall to zoom in'}</span>
-              <span className="text-white/30">|</span>
-              <div className="flex items-center gap-2">
+              <span className="text-white/30 hidden sm:inline">|</span>
+              <div className="flex items-center gap-1.5 sm:gap-2">
                 <span className="w-2.5 h-2.5 rounded-full bg-white/25" />
                 <span>Reserved Tables (Dimmed)</span>
               </div>
@@ -1719,7 +1774,7 @@ export const BookTablePage = () => {
   const [hoveredTableId, setHoveredTableId] = useState(null);
 
   // Step 4: Payment States
-  const [paymentMethod, setPaymentMethod] = useState('card'); // 'card' | 'upi' | 'netbanking' | 'pay_at_venue'
+  const [paymentMethod, setPaymentMethod] = useState('card'); // 'card' | 'upi' | 'netbanking'
   const [cardNumber, setCardNumber] = useState('');
   const [cardExpiry, setCardExpiry] = useState('');
   const [cardCvv, setCardCvv] = useState('');
@@ -1727,6 +1782,7 @@ export const BookTablePage = () => {
   const [upiId, setUpiId] = useState('');
   const [selectedBank, setSelectedBank] = useState('HDFC Bank');
   const [isProcessingPayment, setIsProcessingPayment] = useState(false);
+  const [paymentError, setPaymentError] = useState('');
 
   // 3D Interactive Camera State: tilts and shifts smoothly with mouse movement
   const [tilt, setTilt] = useState({ tiltX: 0, tiltY: 0, panX: 0, panY: 0 });
@@ -1739,6 +1795,10 @@ export const BookTablePage = () => {
 
   // Current selected table object (Strictly 2, 4, 6 Seaters)
   const currentTableObj = activeTables.find((t) => t.id === selectedTableId) || activeTables[diningPreference === 'Outdoor Dining' ? 4 : 3];
+
+  // Dynamic capacity-based booking deposit (2-Seater: ₹100, 4-Seater: ₹200, 6-Seater: ₹500)
+  const bookingAmount = getTableBookingAmount(currentTableObj?.capacity);
+  const payableNow = bookingAmount;
 
   // Helper to switch dining preference and auto-pick appropriate default table
   const handleSelectDiningPreference = (pref) => {
@@ -1807,6 +1867,8 @@ export const BookTablePage = () => {
     setActiveChairSeat('S1');
     setCollisionWarning(null);
     setConfirmedBooking(null);
+    setPaymentError('');
+    setIsProcessingPayment(false);
     setSpecialRequests('');
     setBookingRef(`LNR${Math.floor(10000 + Math.random() * 90000)}`);
     try {
@@ -2037,71 +2099,203 @@ export const BookTablePage = () => {
     { id: 'Table 11 - Private Alcove', name: 'Table 11 - Private Alcove', desc: 'Curated secluded setting for celebrations & dates', seats: '2-6 Guests' },
   ];
 
-  const handleConfirmReservation = (e) => {
+  const finalizeConfirmedBooking = (
+    newRef,
+    { paymentMethodLabel, paymentStatus, amountPaid, paidAmount, razorpayPaymentId = null, razorpayOrderId = null }
+  ) => {
+    setBookingRef(newRef);
+
+    const bookingData = {
+      id: generateBookingId(),
+      bookingRef: newRef,
+      userId: currentUser?.id || 'guest-' + Date.now(),
+      customerName: guestName || 'Sophia Montgomery',
+      email: guestEmail || 'customer@auramocha.com',
+      contactNumber: guestPhone || '+1 (555) 392-8819',
+      experience: experience || 'Dinner Service',
+      date,
+      time,
+      diningPreference: diningPreference === 'Outdoor Dining' ? 'Outdoor Terrace' : 'Main Dining',
+      table: currentTableObj.id,
+      tableNo: currentTableObj.name,
+      tableDetails: {
+        name: currentTableObj.name,
+        capacity: `${currentTableObj.capacity} Seats`,
+        area: currentTableObj.area,
+        image: currentTableObj.image
+      },
+      seats: [...selectedSeats].sort(),
+      guests: `${selectedSeats.length || currentTableObj.capacity} People`,
+      specialRequests: specialRequests || 'Fine dining table setup.',
+      paymentMethod: paymentMethodLabel,
+      paymentStatus,
+      amountPaid,
+      paidAmount,
+      bookingDepositAmount: bookingAmount,
+      razorpayPaymentId,
+      razorpayOrderId,
+      createdAt: new Date().toISOString(),
+      status: 'Confirmed'
+    };
+
+    try {
+      addBooking(bookingData);
+    } catch (err) {
+      console.warn('Booking stored locally:', err);
+    }
+    setConfirmedBooking(bookingData);
+    setIsProcessingPayment(false);
+    setPaymentError('');
+    window.scrollTo({ top: window.innerWidth < 640 ? 0 : 80, behavior: 'smooth' });
+    setCurrentStep(5);
+  };
+
+  const handleConfirmReservation = async (e) => {
     if (e) e.preventDefault();
     if (!agreeTerms) {
-      alert("Please agree to Lunar's reservation policies and terms to continue.");
+      setPaymentError("Please agree to Lunar's reservation policies and terms to continue.");
       return;
     }
 
+    setPaymentError('');
+    const newRef = 'LNR' + Math.floor(10000 + Math.random() * 90000);
+
+    const razorpayKey = import.meta.env.VITE_RAZORPAY_KEY_ID?.trim();
+    if (!razorpayKey) {
+      setPaymentError(
+        'Razorpay payment gateway key (VITE_RAZORPAY_KEY_ID) is not configured in frontend/.env. Please add your Razorpay Key ID to process payment — reservation was not confirmed.'
+      );
+      return;
+    }
+
+    const paymentMethodLabel =
+      paymentMethod === 'upi'
+        ? 'UPI / QR Code (Razorpay)'
+        : paymentMethod === 'netbanking'
+        ? `Net Banking - ${selectedBank} (Razorpay)`
+        : 'Credit / Debit Card (Razorpay)';
+
     setIsProcessingPayment(true);
 
-    setTimeout(() => {
-      setIsProcessingPayment(false);
-      const newRef = 'LNR' + Math.floor(10000 + Math.random() * 90000);
-      setBookingRef(newRef);
+    try {
+      let gatewayOrderId = null;
+      const orderEndpoint = import.meta.env.VITE_RAZORPAY_ORDER_ENDPOINT?.trim();
 
-      const paymentMethodLabel =
-        paymentMethod === 'pay_at_venue'
-          ? 'Pay at Restaurant'
-          : paymentMethod === 'upi'
-          ? 'UPI / QR Code'
-          : paymentMethod === 'netbanking'
-          ? `Net Banking (${selectedBank})`
-          : 'Credit / Debit Card';
-
-      const bookingData = {
-        id: generateBookingId(),
-        bookingRef: newRef,
-        userId: currentUser?.id || 'guest-' + Date.now(),
-        customerName: guestName || 'Sophia Montgomery',
-        email: guestEmail || 'customer@auramocha.com',
-        contactNumber: guestPhone || '+1 (555) 392-8819',
-        experience: experience || 'Dinner Service',
-        date,
-        time,
-        diningPreference: diningPreference === 'Outdoor Dining' ? 'Outdoor Terrace' : 'Main Dining',
-        table: currentTableObj.id,
-        tableNo: currentTableObj.name,
-        tableDetails: {
-          name: currentTableObj.name,
-          capacity: `${currentTableObj.capacity} Seats`,
-          area: currentTableObj.area,
-          image: currentTableObj.image
-        },
-        seats: selectedSeats.sort(),
-        guests: `${selectedSeats.length || currentTableObj.capacity} People`,
-        specialRequests: specialRequests || 'Fine dining table setup.',
-        paymentMethod: paymentMethodLabel,
-        paymentStatus: paymentMethod === 'pay_at_venue' ? 'Pending (Pay at Venue)' : 'Paid (₹525)',
-        amountPaid: paymentMethod === 'pay_at_venue' ? '₹0' : '₹525',
-        createdAt: new Date().toISOString(),
-        status: 'Confirmed'
-      };
-
-      try {
-        addBooking(bookingData);
-      } catch (err) {
-        console.warn('Booking stored locally:', err);
+      if (orderEndpoint) {
+        const orderRes = await fetch(orderEndpoint, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            amount: bookingAmount * 100,
+            currency: 'INR',
+            receipt: newRef,
+            tableId: currentTableObj.id,
+            tableCapacity: currentTableObj.capacity
+          })
+        });
+        const orderData = await orderRes.json().catch(() => ({}));
+        if (!orderRes.ok || !orderData?.order_id) {
+          throw new Error(orderData?.error || 'Unable to create payment order with server.');
+        }
+        gatewayOrderId = orderData.order_id;
       }
-      setConfirmedBooking(bookingData);
-      window.scrollTo({ top: 80, behavior: 'smooth' });
-      setCurrentStep(5);
-    }, 600);
+
+      const RazorpayCheckout = await loadRazorpayCheckout();
+
+      const rzp = new RazorpayCheckout({
+        key: razorpayKey,
+        amount: bookingAmount * 100, // Exact paise for 2-Seater (₹100), 4-Seater (₹200), 6-Seater (₹500)
+        currency: 'INR',
+        name: 'Lunar Fine Dining',
+        description: `${currentTableObj.name} (${currentTableObj.type}) Table Booking`,
+        ...(gatewayOrderId ? { order_id: gatewayOrderId } : {}),
+        prefill: {
+          name: (cardName || guestName || '').trim(),
+          email: (guestEmail || '').trim(),
+          contact: (guestPhone || '').replace(/\s+/g, ''),
+          method: paymentMethod === 'upi' ? 'upi' : paymentMethod === 'netbanking' ? 'netbanking' : 'card'
+        },
+        notes: {
+          bookingRef: newRef,
+          tableId: currentTableObj.id,
+          tableType: currentTableObj.type,
+          capacity: String(currentTableObj.capacity),
+          seats: [...selectedSeats].sort().join(', '),
+          date,
+          time
+        },
+        theme: {
+          color: '#4C1824'
+        },
+        modal: {
+          ondismiss: () => {
+            setIsProcessingPayment(false);
+            setPaymentError('Payment was cancelled before completion. Your reservation has not been confirmed.');
+          }
+        },
+        handler: async (paymentResponse) => {
+          if (!paymentResponse?.razorpay_payment_id) {
+            setIsProcessingPayment(false);
+            setPaymentError('Payment gateway did not return a transaction ID. Reservation was not confirmed.');
+            return;
+          }
+
+          const verifyEndpoint = import.meta.env.VITE_RAZORPAY_VERIFY_ENDPOINT?.trim();
+          if (verifyEndpoint) {
+            try {
+              const verifyRes = await fetch(verifyEndpoint, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                  razorpay_payment_id: paymentResponse.razorpay_payment_id,
+                  razorpay_order_id: paymentResponse.razorpay_order_id,
+                  razorpay_signature: paymentResponse.razorpay_signature,
+                  amount: bookingAmount * 100,
+                  bookingRef: newRef
+                })
+              });
+              const verifyData = await verifyRes.json().catch(() => ({}));
+              if (!verifyRes.ok || verifyData?.verified === false) {
+                setIsProcessingPayment(false);
+                setPaymentError(verifyData?.error || 'Payment signature verification failed. Reservation was not confirmed.');
+                return;
+              }
+            } catch {
+              setIsProcessingPayment(false);
+              setPaymentError('Unable to verify payment with backend server. Reservation was not confirmed.');
+              return;
+            }
+          }
+
+          finalizeConfirmedBooking(newRef, {
+            paymentMethodLabel,
+            paymentStatus: `Paid (₹${bookingAmount})`,
+            amountPaid: `₹${bookingAmount}`,
+            paidAmount: bookingAmount,
+            razorpayPaymentId: paymentResponse.razorpay_payment_id,
+            razorpayOrderId: paymentResponse.razorpay_order_id || gatewayOrderId || null
+          });
+        }
+      });
+
+      rzp.on('payment.failed', (failureResponse) => {
+        setIsProcessingPayment(false);
+        const failureMsg =
+          failureResponse?.error?.description ||
+          failureResponse?.error?.reason ||
+          'Payment could not be completed.';
+        setPaymentError(`Payment failed: ${failureMsg} Your reservation has not been confirmed.`);
+      });
+
+      rzp.open();
+    } catch (err) {
+      setIsProcessingPayment(false);
+      setPaymentError(err?.message || 'Unable to launch payment gateway. Your reservation has not been confirmed.');
+    }
   };
 
   return (
-    <div className="w-full bg-[#FAF7F2] text-[#2B181C] font-hanken min-h-screen flex flex-col justify-between">
+    <div className="w-full bg-[#FAF7F2] text-[#33151C] font-['Hanken_Grotesk'] font-hanken min-h-screen flex flex-col justify-between">
       {/* Main Content Area */}
       <div className="w-full max-w-[1280px] mx-auto px-4 sm:px-6 lg:px-8 py-8 sm:py-12">
         
@@ -2892,7 +3086,7 @@ export const BookTablePage = () => {
                   }
                   setViewMode('floor');
                   setIsTableSelected(false);
-                  window.scrollTo({ top: 120, behavior: 'smooth' });
+                  window.scrollTo({ top: window.innerWidth < 640 ? 0 : 120, behavior: 'smooth' });
                   setCurrentStep(2);
                 }}
                 className={`font-medium text-sm sm:text-[15px] px-8 py-3.5 rounded-full shadow-md transition-all duration-200 flex items-center gap-2 ${
@@ -3002,10 +3196,17 @@ export const BookTablePage = () => {
                           <span className="font-semibold text-[#2B181C]">{selectedSeats.length || currentTableObj.capacity} People</span>
                         </div>
 
-                        <div className="flex items-center justify-between py-1">
+                        <div className="flex items-center justify-between py-1 border-b border-[#F0E5D8]/70">
                           <span className="text-[#7A5B53]">Dining Area</span>
                           <span className="font-semibold text-[#2B181C]">
                             {currentTableObj.area}
+                          </span>
+                        </div>
+
+                        <div className="flex items-center justify-between py-1">
+                          <span className="text-[#7A5B53]">Booking Amount ({currentTableObj.type})</span>
+                          <span className="font-bold text-[#4C1824]">
+                            ₹{bookingAmount}
                           </span>
                         </div>
                       </div>
@@ -3343,79 +3544,73 @@ export const BookTablePage = () => {
             5. STEP 4: PAYMENT (Requested Step 4)
            ======================================================== */}
         {currentStep === 4 && (
-          <div className="max-w-5xl mx-auto animate-in fade-in duration-300">
-            <div className="grid grid-cols-1 lg:grid-cols-12 gap-7 items-start">
+          <div className="max-w-5xl mx-auto font-['Hanken_Grotesk'] font-hanken animate-in fade-in duration-300">
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 sm:gap-7 items-start">
               
               {/* Left Column: Payment Options (col-span-7) */}
-              <div className="lg:col-span-7 space-y-6">
+              <div className="lg:col-span-7 space-y-5">
                 
                 {/* Payment Methods Card */}
-                <div className="bg-white rounded-[26px] sm:rounded-[28px] border border-[#EADBCC] p-6 sm:p-7 shadow-xs">
-                  <div className="flex items-center justify-between pb-4 border-b border-[#F0E5D8] mb-5">
-                    <div className="flex items-center gap-2.5">
-                      <CreditCard className="w-5 h-5 text-[#4C1824]" />
-                      <h3 className="font-hanken font-bold text-lg text-[#2B181C]">
-                        Select Payment Method
-                      </h3>
+                <div className="bg-white rounded-2xl border border-[#EFE6DE] p-5 sm:p-6 shadow-xs">
+                  <div className="flex items-center justify-between pb-4 border-b border-[#EFE6DE] mb-5">
+                    <div className="flex items-center gap-3">
+                      <div className="w-9 h-9 rounded-xl bg-[#FDF2F4] border border-[#F5D8DE] flex items-center justify-center text-[#5B1123] shrink-0">
+                        <CreditCard className="w-4 h-4" />
+                      </div>
+                      <div>
+                        <h3 className="font-['Hanken_Grotesk'] font-bold text-base sm:text-lg text-[#33151C] tracking-tight leading-snug">
+                          Select Payment Method
+                        </h3>
+                        <p className="text-[11px] font-medium text-[#6C5A59]">
+                          Choose your preferred online payment method
+                        </p>
+                      </div>
                     </div>
-                    <span className="text-[11px] font-semibold text-emerald-700 bg-emerald-50 px-2.5 py-1 rounded-full border border-emerald-200 flex items-center gap-1">
-                      <Lock className="w-3 h-3 text-emerald-600" />
+                    <span className="text-[11px] font-semibold text-[#16A34A] bg-[#DCFCE7] px-2.5 py-1 rounded-full border border-[#BBF7D0] flex items-center gap-1 shrink-0">
+                      <Lock className="w-3 h-3 text-[#16A34A]" />
                       <span>256-Bit SSL Encrypted</span>
                     </span>
                   </div>
 
-                  {/* Payment Tabs / Radio Options */}
-                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 mb-6">
+                  {/* Payment Tabs (Card, UPI / QR, Net Banking) */}
+                  <div className="grid grid-cols-3 gap-2.5 sm:gap-3 mb-6">
                     <button
                       type="button"
-                      onClick={() => setPaymentMethod('card')}
-                      className={`p-3 rounded-2xl border text-center transition-all cursor-pointer flex flex-col items-center justify-center gap-1.5 ${
+                      onClick={() => { setPaymentMethod('card'); setPaymentError(''); }}
+                      className={`p-3.5 rounded-2xl border text-center transition-all cursor-pointer flex flex-col items-center justify-center gap-1.5 ${
                         paymentMethod === 'card'
-                          ? 'border-[#4C1824] bg-[#FAF5EE] text-[#4C1824] shadow-xs'
-                          : 'border-[#EADBCC] bg-white text-[#7A5B53] hover:border-[#4C1824]/40'
+                          ? 'border-[#5B1123] bg-[#FDF2F4] text-[#5B1123] shadow-2xs ring-1 ring-[#5B1123]/20'
+                          : 'border-[#EFE6DE] bg-white text-[#6C5A59] hover:border-[#5B1123]/30 hover:bg-[#FAF5F2]'
                       }`}
                     >
-                      <CreditCard className={`w-5 h-5 ${paymentMethod === 'card' ? 'text-[#4C1824]' : 'text-[#7A5B53]'}`} />
+                      <CreditCard className={`w-5 h-5 ${paymentMethod === 'card' ? 'text-[#5B1123]' : 'text-[#6C5A59]'}`} />
                       <span className="text-xs font-bold leading-tight">Card</span>
                     </button>
 
                     <button
                       type="button"
-                      onClick={() => setPaymentMethod('upi')}
-                      className={`p-3 rounded-2xl border text-center transition-all cursor-pointer flex flex-col items-center justify-center gap-1.5 ${
+                      onClick={() => { setPaymentMethod('upi'); setPaymentError(''); }}
+                      className={`p-3.5 rounded-2xl border text-center transition-all cursor-pointer flex flex-col items-center justify-center gap-1.5 ${
                         paymentMethod === 'upi'
-                          ? 'border-[#4C1824] bg-[#FAF5EE] text-[#4C1824] shadow-xs'
-                          : 'border-[#EADBCC] bg-white text-[#7A5B53] hover:border-[#4C1824]/40'
+                          ? 'border-[#5B1123] bg-[#FDF2F4] text-[#5B1123] shadow-2xs ring-1 ring-[#5B1123]/20'
+                          : 'border-[#EFE6DE] bg-white text-[#6C5A59] hover:border-[#5B1123]/30 hover:bg-[#FAF5F2]'
                       }`}
                     >
-                      <QrCode className={`w-5 h-5 ${paymentMethod === 'upi' ? 'text-[#4C1824]' : 'text-[#7A5B53]'}`} />
+                      <QrCode className={`w-5 h-5 ${paymentMethod === 'upi' ? 'text-[#5B1123]' : 'text-[#6C5A59]'}`} />
                       <span className="text-xs font-bold leading-tight">UPI / QR</span>
                     </button>
 
                     <button
                       type="button"
-                      onClick={() => setPaymentMethod('netbanking')}
-                      className={`p-3 rounded-2xl border text-center transition-all cursor-pointer flex flex-col items-center justify-center gap-1.5 ${
+                      onClick={() => { setPaymentMethod('netbanking'); setPaymentError(''); }}
+                      className={`p-3.5 rounded-2xl border text-center transition-all cursor-pointer flex flex-col items-center justify-center gap-1.5 ${
                         paymentMethod === 'netbanking'
-                          ? 'border-[#4C1824] bg-[#FAF5EE] text-[#4C1824] shadow-xs'
-                          : 'border-[#EADBCC] bg-white text-[#7A5B53] hover:border-[#4C1824]/40'
+                          ? 'border-[#5B1123] bg-[#FDF2F4] text-[#5B1123] shadow-2xs ring-1 ring-[#5B1123]/20'
+                          : 'border-[#EFE6DE] bg-white text-[#6C5A59] hover:border-[#5B1123]/30 hover:bg-[#FAF5F2]'
                       }`}
                     >
-                      <Building2 className={`w-5 h-5 ${paymentMethod === 'netbanking' ? 'text-[#4C1824]' : 'text-[#7A5B53]'}`} />
+                      <Building2 className={`w-5 h-5 ${paymentMethod === 'netbanking' ? 'text-[#5B1123]' : 'text-[#6C5A59]'}`} />
                       <span className="text-xs font-bold leading-tight">Net Banking</span>
-                    </button>
-
-                    <button
-                      type="button"
-                      onClick={() => setPaymentMethod('pay_at_venue')}
-                      className={`p-3 rounded-2xl border text-center transition-all cursor-pointer flex flex-col items-center justify-center gap-1.5 ${
-                        paymentMethod === 'pay_at_venue'
-                          ? 'border-[#4C1824] bg-[#FAF5EE] text-[#4C1824] shadow-xs'
-                          : 'border-[#EADBCC] bg-white text-[#7A5B53] hover:border-[#4C1824]/40'
-                      }`}
-                    >
-                      <Wallet className={`w-5 h-5 ${paymentMethod === 'pay_at_venue' ? 'text-[#4C1824]' : 'text-[#7A5B53]'}`} />
-                      <span className="text-xs font-bold leading-tight">Pay at Dine</span>
                     </button>
                   </div>
 
@@ -3423,25 +3618,29 @@ export const BookTablePage = () => {
                   {paymentMethod === 'card' && (
                     <div className="space-y-4 animate-in fade-in duration-200">
                       <div>
-                        <label className="block text-xs font-semibold text-[#2B181C] mb-1.5">
+                        <label className="block text-xs font-semibold text-[#33151C] mb-1.5">
                           Cardholder Name
                         </label>
                         <input
                           type="text"
+                          name="cc-name"
+                          autoComplete="off"
                           value={cardName}
                           onChange={(e) => setCardName(e.target.value)}
                           placeholder="Name as on card"
-                          className="w-full bg-[#FAF5EE] border border-[#EADBCC] rounded-xl px-4 py-2.5 text-xs sm:text-sm text-[#2B181C] focus:outline-none focus:border-[#4C1824]"
+                          className="w-full bg-[#FAF5F2] border border-[#EFE6DE] rounded-xl px-4 py-2.5 text-xs sm:text-sm font-medium text-[#33151C] focus:outline-none focus:border-[#5B1123]"
                         />
                       </div>
 
                       <div>
-                        <label className="block text-xs font-semibold text-[#2B181C] mb-1.5">
+                        <label className="block text-xs font-semibold text-[#33151C] mb-1.5">
                           Card Number
                         </label>
                         <div className="relative">
                           <input
                             type="text"
+                            name="cc-number"
+                            autoComplete="off"
                             maxLength={19}
                             value={cardNumber}
                             onChange={(e) => {
@@ -3449,7 +3648,7 @@ export const BookTablePage = () => {
                               setCardNumber(val);
                             }}
                             placeholder="4532 •••• •••• 8890"
-                            className="w-full bg-[#FAF5EE] border border-[#EADBCC] rounded-xl px-4 py-2.5 text-xs sm:text-sm text-[#2B181C] focus:outline-none focus:border-[#4C1824] font-mono tracking-wider"
+                            className="w-full bg-[#FAF5F2] border border-[#EFE6DE] rounded-xl px-4 py-2.5 text-xs sm:text-sm font-medium text-[#33151C] focus:outline-none focus:border-[#5B1123] tracking-wider"
                           />
                           <div className="absolute right-3 top-1/2 -translate-y-1/2 flex items-center gap-1.5 pointer-events-none">
                             <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-blue-100 text-blue-800">VISA</span>
@@ -3460,33 +3659,41 @@ export const BookTablePage = () => {
 
                       <div className="grid grid-cols-2 gap-3">
                         <div>
-                          <label className="block text-xs font-semibold text-[#2B181C] mb-1.5">
+                          <label className="block text-xs font-semibold text-[#33151C] mb-1.5">
                             Expiry (MM/YY)
                           </label>
                           <input
                             type="text"
+                            name="cc-exp"
+                            autoComplete="off"
                             maxLength={5}
                             value={cardExpiry}
                             onChange={(e) => setCardExpiry(e.target.value)}
                             placeholder="12/28"
-                            className="w-full bg-[#FAF5EE] border border-[#EADBCC] rounded-xl px-4 py-2.5 text-xs sm:text-sm text-[#2B181C] focus:outline-none focus:border-[#4C1824] font-mono"
+                            className="w-full bg-[#FAF5F2] border border-[#EFE6DE] rounded-xl px-4 py-2.5 text-xs sm:text-sm font-medium text-[#33151C] focus:outline-none focus:border-[#5B1123]"
                           />
                         </div>
 
                         <div>
-                          <label className="block text-xs font-semibold text-[#2B181C] mb-1.5">
+                          <label className="block text-xs font-semibold text-[#33151C] mb-1.5">
                             CVV / CVC
                           </label>
                           <input
                             type="password"
+                            name="cc-csc"
+                            autoComplete="new-password"
                             maxLength={4}
                             value={cardCvv}
                             onChange={(e) => setCardCvv(e.target.value)}
                             placeholder="•••"
-                            className="w-full bg-[#FAF5EE] border border-[#EADBCC] rounded-xl px-4 py-2.5 text-xs sm:text-sm text-[#2B181C] focus:outline-none focus:border-[#4C1824] font-mono"
+                            className="w-full bg-[#FAF5F2] border border-[#EFE6DE] rounded-xl px-4 py-2.5 text-xs sm:text-sm font-medium text-[#33151C] focus:outline-none focus:border-[#5B1123]"
                           />
                         </div>
                       </div>
+
+                      <p className="text-[11px] font-medium text-[#6C5A59] bg-[#FAF5F2] px-3.5 py-2.5 rounded-xl border border-[#EFE6DE]">
+                        Clicking <strong className="text-[#33151C] font-bold">Pay ₹{bookingAmount} &amp; Confirm</strong> opens the secure Razorpay Checkout gateway to complete card verification.
+                      </p>
                     </div>
                   )}
 
@@ -3494,37 +3701,39 @@ export const BookTablePage = () => {
                   {paymentMethod === 'upi' && (
                     <div className="space-y-4 animate-in fade-in duration-200">
                       <div>
-                        <label className="block text-xs font-semibold text-[#2B181C] mb-1.5">
+                        <label className="block text-xs font-semibold text-[#33151C] mb-1.5">
                           Enter UPI Virtual Payment Address (VPA)
                         </label>
                         <div className="flex items-center gap-2">
                           <input
                             type="text"
+                            autoComplete="off"
                             value={upiId}
                             onChange={(e) => setUpiId(e.target.value)}
                             placeholder="yourname@okaxis / mobile@upi"
-                            className="flex-1 bg-[#FAF5EE] border border-[#EADBCC] rounded-xl px-4 py-2.5 text-xs sm:text-sm text-[#2B181C] focus:outline-none focus:border-[#4C1824]"
+                            className="flex-1 bg-[#FAF5F2] border border-[#EFE6DE] rounded-xl px-4 py-2.5 text-xs sm:text-sm font-medium text-[#33151C] focus:outline-none focus:border-[#5B1123]"
                           />
                           <button
                             type="button"
-                            className="px-4 py-2.5 rounded-xl bg-[#4C1824] text-white text-xs font-semibold hover:bg-[#38111A] transition-colors"
+                            onClick={handleConfirmReservation}
+                            className="px-4 py-2.5 rounded-xl bg-[#5B1123] text-white text-xs font-semibold hover:bg-[#460C1A] transition-colors cursor-pointer"
                           >
-                            Verify
+                            Pay via UPI
                           </button>
                         </div>
                       </div>
 
-                      <div className="p-4 rounded-2xl bg-[#FAF5EE] border border-[#EADBCC] flex items-center justify-between gap-4">
+                      <div className="p-4 rounded-2xl bg-[#FAF5F2] border border-[#EFE6DE] flex items-center justify-between gap-4">
                         <div className="flex items-center gap-3">
-                          <div className="w-12 h-12 rounded-xl bg-white border border-[#EADBCC] flex items-center justify-center p-1 shadow-xs">
-                            <QrCode className="w-8 h-8 text-[#4C1824]" />
+                          <div className="w-12 h-12 rounded-xl bg-white border border-[#EFE6DE] flex items-center justify-center p-1 shadow-2xs">
+                            <QrCode className="w-8 h-8 text-[#5B1123]" />
                           </div>
                           <div>
-                            <p className="text-xs font-bold text-[#2B181C]">Scan & Pay via any UPI App</p>
-                            <p className="text-[11px] text-[#7A5B53]">GPay, PhonePe, Paytm, BHIM supported</p>
+                            <p className="text-xs font-bold text-[#33151C]">Scan &amp; Pay via Razorpay UPI</p>
+                            <p className="text-[11px] font-medium text-[#6C5A59]">GPay, PhonePe, Paytm, BHIM supported</p>
                           </div>
                         </div>
-                        <span className="text-[11px] font-bold text-[#4C1824] px-2.5 py-1 rounded-full bg-white border border-[#EADBCC]">
+                        <span className="text-[11px] font-bold text-[#5B1123] px-2.5 py-1 rounded-full bg-[#FDF2F4] border border-[#F5D8DE]">
                           Instant
                         </span>
                       </div>
@@ -3534,19 +3743,19 @@ export const BookTablePage = () => {
                   {/* Option 3: Net Banking */}
                   {paymentMethod === 'netbanking' && (
                     <div className="space-y-3 animate-in fade-in duration-200">
-                      <label className="block text-xs font-semibold text-[#2B181C] mb-1.5">
+                      <label className="block text-xs font-semibold text-[#33151C] mb-1.5">
                         Select Your Bank
                       </label>
-                      <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
+                      <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
                         {['HDFC Bank', 'ICICI Bank', 'State Bank of India', 'Axis Bank', 'Kotak Bank', 'Other Bank'].map((b) => (
                           <button
                             key={b}
                             type="button"
                             onClick={() => setSelectedBank(b)}
-                            className={`p-2.5 rounded-xl border text-xs font-medium text-center transition-all cursor-pointer ${
+                            className={`p-2.5 rounded-xl border text-xs font-semibold text-center transition-all cursor-pointer ${
                               selectedBank === b
-                                ? 'border-[#4C1824] bg-[#FAF5EE] text-[#4C1824] font-bold'
-                                : 'border-[#EADBCC] bg-white text-[#7A5B53] hover:border-[#4C1824]/40'
+                                ? 'border-[#5B1123] bg-[#FDF2F4] text-[#5B1123] font-bold'
+                                : 'border-[#EFE6DE] bg-white text-[#6C5A59] hover:border-[#5B1123]/30 hover:bg-[#FAF5F2]'
                             }`}
                           >
                             {b}
@@ -3556,122 +3765,151 @@ export const BookTablePage = () => {
                     </div>
                   )}
 
-                  {/* Option 4: Pay at Restaurant */}
-                  {paymentMethod === 'pay_at_venue' && (
-                    <div className="p-4 rounded-2xl bg-amber-50/70 border border-amber-200/80 text-amber-950 space-y-2 animate-in fade-in duration-200">
-                      <div className="flex items-center gap-2">
-                        <BadgeCheck className="w-4 h-4 text-amber-800 shrink-0" />
-                        <span className="text-xs font-bold">100% Guaranteed Complimentary Table Hold</span>
-                      </div>
-                      <p className="text-[11.5px] text-amber-900 leading-relaxed">
-                        No online deposit charged right now. Your reserved table will be held exclusively for you and your guests for 15 minutes past your arrival time. You can settle your dining bill at Lunar upon checkout.
-                      </p>
-                    </div>
-                  )}
-
                   {/* Security Assurance */}
-                  <div className="mt-6 pt-4 border-t border-[#F0E5D8] flex items-center justify-between text-[11px] text-[#7A5B53]">
-                    <span className="flex items-center gap-1.5">
-                      <ShieldCheck className="w-3.5 h-3.5 text-emerald-600" />
-                      <span>Certified PCI-DSS Compliant Payment Gateway</span>
+                  <div className="mt-6 pt-4 border-t border-[#EFE6DE] flex items-center justify-between text-[11px] text-[#6C5A59]">
+                    <span className="flex items-center gap-1.5 font-medium">
+                      <ShieldCheck className="w-3.5 h-3.5 text-[#16A34A]" />
+                      <span>Powered by Razorpay PCI-DSS Gateway</span>
                     </span>
-                    <span className="font-semibold text-[#4C1824]">Lunar Dining Club</span>
+                    <span className="font-bold text-[#5B1123]">Lunar Dining Club</span>
                   </div>
                 </div>
 
                 {/* Refund & Booking Guarantee Box */}
-                <div className="bg-[#FAF5EE] rounded-2xl border border-[#EADBCC] p-4 flex items-start gap-3">
-                  <Info className="w-4 h-4 text-[#4C1824] shrink-0 mt-0.5" />
-                  <p className="text-xs text-[#7A5B53] leading-relaxed">
-                    <strong className="text-[#2B181C]">Free Cancellation Guarantee:</strong> Any reservation deposit is 100% refundable if cancelled at least 2 hours before scheduled dining. The table deposit amount is fully adjusted into your final food & beverage bill.
+                <div className="bg-white rounded-2xl border border-[#EFE6DE] p-4 shadow-2xs flex items-start gap-3">
+                  <div className="w-7 h-7 rounded-lg bg-[#FDF2F4] border border-[#F5D8DE] flex items-center justify-center text-[#5B1123] shrink-0">
+                    <Info className="w-3.5 h-3.5" />
+                  </div>
+                  <p className="text-xs font-medium text-[#6C5A59] leading-relaxed">
+                    <strong className="text-[#33151C] font-bold">Table Capacity Pricing &amp; Cancellation:</strong> 2-Seater: ₹100 • 4-Seater: ₹200 • 6-Seater: ₹500. Any reservation deposit is 100% refundable if cancelled at least 2 hours before dining and is adjusted into your final bill.
                   </p>
                 </div>
               </div>
 
-              {/* Right Column: Reservation & Bill Breakdown Card (col-span-5) */}
-              <div className="lg:col-span-5 bg-white rounded-[26px] sm:rounded-[28px] border border-[#EADBCC] p-6 sm:p-7 shadow-xs space-y-6">
-                <div>
-                  <h3 className="font-hanken font-bold text-lg text-[#2B181C] mb-1">
-                    Booking Summary
-                  </h3>
-                  <p className="text-xs text-[#7A5B53]">
-                    Review details before completing payment.
-                  </p>
+              {/* Right Column: Updated Reservation & Booking Summary Card (col-span-5) */}
+              <div className="lg:col-span-5 bg-white rounded-2xl border border-[#EFE6DE] p-5 sm:p-6 shadow-xs space-y-5">
+                
+                {/* Card Header */}
+                <div className="flex items-center justify-between pb-3.5 border-b border-[#EFE6DE]">
+                  <div className="flex items-center gap-3">
+                    <div className="w-9 h-9 rounded-xl bg-[#FDF2F4] border border-[#F5D8DE] flex items-center justify-center text-[#5B1123] shrink-0">
+                      <Calendar className="w-4 h-4" />
+                    </div>
+                    <div>
+                      <h3 className="font-['Hanken_Grotesk'] font-bold text-base sm:text-lg text-[#33151C] tracking-tight leading-snug">
+                        Booking Summary
+                      </h3>
+                      <p className="text-[11px] font-medium text-[#6C5A59]">
+                        Review reservation details before payment
+                      </p>
+                    </div>
+                  </div>
+                  <span className="px-2.5 py-1 rounded-full bg-[#FDF2F4] border border-[#F5D8DE] text-[11px] font-bold text-[#5B1123] shrink-0">
+                    {currentTableObj.type}
+                  </span>
                 </div>
 
-                {/* Table & Guest Specs */}
-                <div className="p-4 rounded-2xl bg-[#FAF5EE] border border-[#EADBCC] space-y-2.5 text-xs">
-                  <div className="flex items-center justify-between">
-                    <span className="text-[#7A5B53]">Experience</span>
-                    <span className="font-bold text-[#4C1824]">{experience || 'Buffet Dining'}</span>
+                {/* Selected Table Preview Card */}
+                <div className="p-3 rounded-2xl bg-[#FAF5F2] border border-[#EFE6DE] flex items-center gap-3.5">
+                  <div className="w-20 h-14 rounded-xl overflow-hidden bg-[#EFE5DB] border border-[#EFE6DE] shrink-0">
+                    <img
+                      src={currentTableObj.image}
+                      alt={currentTableObj.name}
+                      className="w-full h-full object-cover"
+                    />
                   </div>
-                  <div className="flex items-center justify-between">
-                    <span className="text-[#7A5B53]">Date & Time</span>
-                    <span className="font-semibold text-[#2B181C]">{date} • {time}</span>
+                  <div className="flex-1 min-w-0">
+                    <div className="flex items-center justify-between gap-2">
+                      <h4 className="font-bold text-sm text-[#33151C] truncate">
+                        {currentTableObj.name}
+                      </h4>
+                      <span className="px-2 py-0.5 rounded-md bg-white border border-[#EFE6DE] text-[11px] font-bold text-[#5B1123] shrink-0">
+                        {currentTableObj.id}
+                      </span>
+                    </div>
+                    <p className="text-[11px] font-medium text-[#6C5A59] truncate mt-0.5">
+                      {currentTableObj.area}
+                    </p>
+                    <p className="text-[11px] font-semibold text-[#5B1123] mt-0.5">
+                      {selectedSeats.length || currentTableObj.capacity} Guests • {currentTableObj.capacity} Seats Table
+                    </p>
                   </div>
-                  <div className="flex items-center justify-between">
-                    <span className="text-[#7A5B53]">Dining Area</span>
-                    <span className="font-semibold text-[#2B181C]">
+                </div>
+
+                {/* Structured Reservation Details */}
+                <div className="rounded-2xl border border-[#EFE6DE] divide-y divide-[#EFE6DE]/80 bg-white text-xs">
+                  <div className="px-4 py-2.5 flex items-center justify-between">
+                    <span className="font-medium text-[#6C5A59]">Experience</span>
+                    <span className="font-bold text-[#5B1123]">{experience || 'Dinner Service'}</span>
+                  </div>
+                  <div className="px-4 py-2.5 flex items-center justify-between">
+                    <span className="font-medium text-[#6C5A59]">Date &amp; Time</span>
+                    <span className="font-semibold text-[#33151C]">{date} • {time}</span>
+                  </div>
+                  <div className="px-4 py-2.5 flex items-center justify-between">
+                    <span className="font-medium text-[#6C5A59]">Dining Area</span>
+                    <span className="font-semibold text-[#33151C]">
                       {diningPreference === 'Outdoor Dining' ? 'Outdoor Sky Terrace' : 'Indoor Hall'}
                     </span>
                   </div>
-                  <div className="flex items-center justify-between">
-                    <span className="text-[#7A5B53]">Reserved Table</span>
-                    <span className="font-semibold text-[#2B181C]">
-                      {currentTableObj.id} ({currentTableObj.name})
-                    </span>
-                  </div>
-                  <div className="flex items-center justify-between">
-                    <span className="text-[#7A5B53]">Selected Seats</span>
-                    <span className="font-semibold text-[#2B181C]">
+                  <div className="px-4 py-2.5 flex items-center justify-between">
+                    <span className="font-medium text-[#6C5A59]">Selected Seats</span>
+                    <span className="font-semibold text-[#33151C]">
                       {selectedSeats.length > 0 ? selectedSeats.sort().join(', ') : 'S1, S2'} ({selectedSeats.length || currentTableObj.capacity} Guests)
                     </span>
                   </div>
                 </div>
 
                 {/* Price Breakdown */}
-                <div className="space-y-2.5 text-xs sm:text-[13px] border-t border-[#F0E5D8] pt-4">
+                <div className="space-y-2.5 text-xs pt-1">
                   <div className="flex items-center justify-between">
-                    <span className="text-[#7A5B53]">Table Deposit (Adjustable)</span>
-                    <span className="font-semibold text-[#2B181C]">
-                      {paymentMethod === 'pay_at_venue' ? '₹0.00' : '₹500.00'}
+                    <span className="font-medium text-[#6C5A59]">Table Deposit ({currentTableObj.type})</span>
+                    <span className="font-semibold text-[#33151C]">
+                      ₹{bookingAmount.toFixed(2)}
                     </span>
                   </div>
                   <div className="flex items-center justify-between">
-                    <span className="text-[#7A5B53]">GST & Service (5%)</span>
-                    <span className="font-semibold text-[#2B181C]">
-                      {paymentMethod === 'pay_at_venue' ? '₹0.00' : '₹25.00'}
-                    </span>
+                    <span className="font-medium text-[#6C5A59]">Taxes &amp; Service</span>
+                    <span className="font-semibold text-[#33151C]">Included</span>
                   </div>
                   <div className="flex items-center justify-between">
-                    <span className="text-[#7A5B53]">Reservation Fee</span>
-                    <span className="font-bold text-emerald-700">COMPLIMENTARY</span>
+                    <span className="font-medium text-[#6C5A59]">Reservation Fee</span>
+                    <span className="font-bold text-[#16A34A]">COMPLIMENTARY</span>
                   </div>
 
-                  <div className="border-t border-[#EADBCC] pt-3 flex items-center justify-between">
+                  <div className="mt-2 p-3.5 rounded-2xl bg-[#FDF2F4] border border-[#F5D8DE] flex items-center justify-between">
                     <div>
-                      <span className="text-xs font-bold uppercase tracking-wider text-[#7A5B53] block">
+                      <span className="text-[11px] font-bold uppercase tracking-wider text-[#5B1123] block">
                         Total Payable Now
                       </span>
-                      <span className="text-[11px] text-[#8A6B63]">
-                        {paymentMethod === 'pay_at_venue' ? 'Zero upfront charge' : 'Adjusted against dining bill'}
+                      <span className="text-[11px] font-medium text-[#6C5A59]">
+                        Adjusted against dining bill
                       </span>
                     </div>
-                    <span className="font-serif text-2xl font-bold text-[#4C1824]">
-                      {paymentMethod === 'pay_at_venue' ? '₹0' : '₹525'}
+                    <span className="font-['Hanken_Grotesk'] font-hanken text-2xl sm:text-[26px] font-bold text-[#5B1123] tracking-tight">
+                      ₹{payableNow}
                     </span>
                   </div>
                 </div>
 
+                {/* Payment Error Alert (Never confirms booking when payment fails/cancelled/unconfigured) */}
+                {paymentError && (
+                  <div className="p-3.5 rounded-2xl bg-red-50 border border-red-200 text-red-900 flex items-start gap-2.5 text-xs animate-in fade-in duration-150">
+                    <AlertCircle className="w-4 h-4 text-red-600 shrink-0 mt-0.5" />
+                    <p className="leading-relaxed font-medium">{paymentError}</p>
+                  </div>
+                )}
+
                 {/* Bottom Navigation Buttons */}
-                <div className="pt-2 flex items-center gap-3">
+                <div className="pt-1 flex items-center gap-3">
                   <button
                     type="button"
                     onClick={() => {
-                      window.scrollTo({ top: 120, behavior: 'smooth' });
+                      setPaymentError('');
+                      window.scrollTo({ top: window.innerWidth < 640 ? 0 : 120, behavior: 'smooth' });
                       setCurrentStep(3);
                     }}
-                    className="px-5 py-3 rounded-full text-xs font-semibold text-[#2B181C] border border-[#2B181C] hover:bg-[#FAF5EE] flex items-center gap-1.5 cursor-pointer transition-colors"
+                    className="px-5 py-3 rounded-full text-xs font-semibold text-[#33151C] border border-[#EFE6DE] bg-white hover:bg-[#FAF5F2] hover:border-[#5B1123]/30 flex items-center gap-1.5 cursor-pointer transition-colors"
                   >
                     <ArrowLeft className="w-3.5 h-3.5" />
                     <span>Back</span>
@@ -3681,16 +3919,16 @@ export const BookTablePage = () => {
                     type="button"
                     disabled={isProcessingPayment}
                     onClick={handleConfirmReservation}
-                    className="flex-1 bg-[#4C1824] hover:bg-[#38111A] text-white font-medium text-xs sm:text-sm px-5 py-3 rounded-full shadow-md hover:shadow-xl transition-all flex items-center justify-center gap-2 cursor-pointer disabled:opacity-75"
+                    className="flex-1 bg-[#5B1123] hover:bg-[#460C1A] text-white font-semibold text-xs sm:text-sm px-5 py-3 rounded-full shadow-sm hover:shadow-md transition-all flex items-center justify-center gap-2 cursor-pointer disabled:opacity-75"
                   >
                     {isProcessingPayment ? (
                       <>
                         <div className="w-4 h-4 rounded-full border-2 border-white border-t-transparent animate-spin" />
-                        <span>Processing Payment...</span>
+                        <span>Opening Gateway...</span>
                       </>
                     ) : (
                       <>
-                        <span>{paymentMethod === 'pay_at_venue' ? 'Confirm Reservation (₹0)' : 'Pay ₹525 & Confirm'}</span>
+                        <span>Pay ₹{payableNow} &amp; Confirm</span>
                         <ArrowRight className="w-3.5 h-3.5 text-white" />
                       </>
                     )}
@@ -3718,19 +3956,19 @@ export const BookTablePage = () => {
               <h2 className="font-hanken font-bold text-3xl sm:text-4xl text-[#2B181C] mb-2">
                 Reservation Confirmed!
               </h2>
-              <p className="text-xs sm:text-sm text-[#7A5B53] mb-4">
+              <p className="text-xs sm:text-sm text-[#6C5A59] mb-4 font-['Hanken_Grotesk'] font-hanken">
                 Your table at Lunar has been successfully reserved.
               </p>
 
               {/* Booking Reference Pill */}
-              <div className="inline-flex items-center gap-2 bg-[#FAF5EE] border border-[#EADBCC] px-4 py-2 rounded-full text-xs sm:text-sm text-[#7A5B53]">
+              <div className="inline-flex items-center gap-2 bg-[#FAF5F2] border border-[#EFE6DE] px-4 py-2 rounded-full text-xs sm:text-sm text-[#6C5A59]">
                 <span>Booking Reference</span>
-                <span className="font-bold text-[#2B181C]">#{bookingRef}</span>
+                <span className="font-bold text-[#33151C]">#{bookingRef}</span>
                 <button
                   type="button"
                   onClick={handleCopyRef}
                   title="Copy reference code"
-                  className="text-[#7A5B53] hover:text-[#2B181C] transition-colors p-0.5 cursor-pointer ml-0.5"
+                  className="text-[#6C5A59] hover:text-[#5B1123] transition-colors p-0.5 cursor-pointer ml-0.5"
                 >
                   <Copy className="w-3.5 h-3.5" />
                 </button>
@@ -3744,53 +3982,55 @@ export const BookTablePage = () => {
             <div className="grid grid-cols-1 md:grid-cols-2 gap-6 items-stretch">
               
               {/* Left Card: Reservation Details */}
-              <div className="bg-white rounded-[28px] border border-[#EADBCC] p-6 sm:p-7 shadow-xs flex flex-col justify-between">
+              <div className="bg-white rounded-2xl border border-[#EFE6DE] p-6 sm:p-7 shadow-xs flex flex-col justify-between font-['Hanken_Grotesk'] font-hanken">
                 <div>
-                  <div className="flex items-center gap-2 mb-4 pb-2 border-b border-[#F0E5D8]">
-                    <Calendar className="w-4 h-4 text-[#4C1824]" />
-                    <h3 className="font-hanken font-bold text-base text-[#2B181C]">
+                  <div className="flex items-center gap-2.5 mb-5 pb-3 border-b border-[#EFE6DE]">
+                    <div className="w-8 h-8 rounded-lg bg-[#FDF2F4] border border-[#F5D8DE] flex items-center justify-center shrink-0">
+                      <Calendar className="w-4 h-4 text-[#5B1123]" />
+                    </div>
+                    <h3 className="font-hanken font-bold text-base text-[#33151C]">
                       Reservation Details
                     </h3>
                   </div>
 
                   <div className="space-y-3 text-xs sm:text-[13px]">
-                    <div className="flex items-center justify-between py-1 border-b border-[#F0E5D8]/70">
-                      <span className="text-[#7A5B53]">Experience</span>
-                      <span className="font-semibold text-[#2B181C]">{experience || 'Dinner Service'}</span>
+                    <div className="flex items-center justify-between py-1.5 border-b border-[#EFE6DE]/70">
+                      <span className="text-[#6C5A59]">Experience</span>
+                      <span className="font-semibold text-[#33151C]">{experience || 'Dinner Service'}</span>
                     </div>
 
-                    <div className="flex items-center justify-between py-1 border-b border-[#F0E5D8]/70">
-                      <span className="text-[#7A5B53]">Date</span>
-                      <span className="font-semibold text-[#2B181C]">{date}</span>
+                    <div className="flex items-center justify-between py-1.5 border-b border-[#EFE6DE]/70">
+                      <span className="text-[#6C5A59]">Date</span>
+                      <span className="font-semibold text-[#33151C]">{date}</span>
                     </div>
 
-                    <div className="flex items-center justify-between py-1 border-b border-[#F0E5D8]/70">
-                      <span className="text-[#7A5B53]">Time</span>
-                      <span className="font-semibold text-[#2B181C]">{time}</span>
+                    <div className="flex items-center justify-between py-1.5 border-b border-[#EFE6DE]/70">
+                      <span className="text-[#6C5A59]">Time</span>
+                      <span className="font-semibold text-[#33151C]">{time}</span>
                     </div>
 
-                    <div className="flex items-center justify-between py-1 border-b border-[#F0E5D8]/70">
-                      <span className="text-[#7A5B53]">Guests</span>
-                      <span className="font-semibold text-[#2B181C]">
+                    <div className="flex items-center justify-between py-1.5 border-b border-[#EFE6DE]/70">
+                      <span className="text-[#6C5A59]">Guests</span>
+                      <span className="font-semibold text-[#33151C]">
                         {selectedSeats.length || currentTableObj.capacity} People
                       </span>
                     </div>
 
-                    <div className="flex items-center justify-between py-1 border-b border-[#F0E5D8]/70">
-                      <span className="text-[#7A5B53]">Dining Area</span>
-                      <span className="font-semibold text-[#2B181C]">
+                    <div className="flex items-center justify-between py-1.5 border-b border-[#EFE6DE]/70">
+                      <span className="text-[#6C5A59]">Dining Area</span>
+                      <span className="font-semibold text-[#33151C]">
                         {diningPreference === 'Outdoor Dining' ? 'Outdoor Terrace' : 'Main Dining'}
                       </span>
                     </div>
 
-                    <div className="flex items-center justify-between py-1 border-b border-[#F0E5D8]/70">
-                      <span className="text-[#7A5B53]">Table</span>
-                      <span className="font-semibold text-[#2B181C]">{currentTableObj.id}</span>
+                    <div className="flex items-center justify-between py-1.5 border-b border-[#EFE6DE]/70">
+                      <span className="text-[#6C5A59]">Table</span>
+                      <span className="font-semibold text-[#33151C]">{currentTableObj.id}</span>
                     </div>
 
-                    <div className="flex items-center justify-between py-1">
-                      <span className="text-[#7A5B53]">Selected Seats</span>
-                      <span className="font-semibold text-[#2B181C]">
+                    <div className="flex items-center justify-between py-1.5">
+                      <span className="text-[#6C5A59]">Selected Seats</span>
+                      <span className="font-semibold text-[#33151C]">
                         {selectedSeats.length > 0 ? selectedSeats.sort().join(', ') : 'S1, S2'}
                       </span>
                     </div>
@@ -3798,78 +4038,96 @@ export const BookTablePage = () => {
                 </div>
 
                 {/* Selected Table Card inside Left Card */}
-                <div className="mt-5 pt-4 border-t border-[#F0E5D8]">
-                  <div className="rounded-2xl overflow-hidden aspect-[16/10] bg-[#EFE5DB] mb-3 border border-[#EADBCC]">
+                <div className="mt-5 pt-4 border-t border-[#EFE6DE]">
+                  <div className="rounded-xl overflow-hidden aspect-[16/10] bg-[#FAF5F2] mb-3 border border-[#EFE6DE]">
                     <img
-                      src={currentTableObj.image || (diningPreference === 'Outdoor Dining' ? '/lunar_outdoor_table_zoom.jpg' : '/table-t05.jpg')}
+                      src={confirmedBooking?.tableDetails?.image || currentTableObj.image}
                       alt={`${currentTableObj.name} at Lunar`}
                       className="w-full h-full object-cover"
                     />
                   </div>
                   <div className="flex items-center justify-between">
                     <div className="flex items-center gap-2">
-                      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="w-4 h-4 text-[#4C1824]">
+                      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="w-4 h-4 text-[#5B1123]">
                         <path d="M3 8h18" />
                         <path d="M5 8v10" />
                         <path d="M19 8v10" />
                       </svg>
-                      <span className="font-bold text-sm text-[#2B181C]">{currentTableObj.name}</span>
+                      <span className="font-bold text-sm text-[#33151C]">{currentTableObj.name}</span>
                     </div>
-                    <span className="text-xs text-[#7A5B53]">{currentTableObj.area}</span>
+                    <span className="text-xs text-[#6C5A59]">{currentTableObj.area}</span>
                   </div>
                 </div>
               </div>
 
               {/* Right Card: Guest Information */}
-              <div className="bg-white rounded-[28px] border border-[#EADBCC] p-6 sm:p-7 shadow-xs flex flex-col justify-between">
+              <div className="bg-white rounded-2xl border border-[#EFE6DE] p-6 sm:p-7 shadow-xs flex flex-col justify-between font-['Hanken_Grotesk'] font-hanken">
                 <div>
-                  <div className="flex items-center gap-2 mb-4 pb-2 border-b border-[#F0E5D8]">
-                    <User className="w-4 h-4 text-[#4C1824]" />
-                    <h3 className="font-hanken font-bold text-base text-[#2B181C]">
+                  <div className="flex items-center gap-2.5 mb-5 pb-3 border-b border-[#EFE6DE]">
+                    <div className="w-8 h-8 rounded-lg bg-[#FDF2F4] border border-[#F5D8DE] flex items-center justify-center shrink-0">
+                      <User className="w-4 h-4 text-[#5B1123]" />
+                    </div>
+                    <h3 className="font-hanken font-bold text-base text-[#33151C]">
                       Guest Information
                     </h3>
                   </div>
 
                   <div className="space-y-4 text-xs sm:text-[13px]">
-                    <div className="flex items-center justify-between py-1.5 border-b border-[#F0E5D8]/70">
-                      <span className="text-[#7A5B53]">Full Name</span>
-                      <span className="font-semibold text-[#2B181C]">
+                    <div className="flex items-center justify-between py-2 border-b border-[#EFE6DE]/70">
+                      <span className="text-[#6C5A59]">Full Name</span>
+                      <span className="font-semibold text-[#33151C]">
                         {guestName || 'Kuruva Mahesh'}
                       </span>
                     </div>
 
-                    <div className="flex items-center justify-between py-1.5 border-b border-[#F0E5D8]/70">
-                      <span className="text-[#7A5B53]">Email Address</span>
-                      <span className="font-semibold text-[#2B181C]">
+                    <div className="flex items-center justify-between py-2 border-b border-[#EFE6DE]/70">
+                      <span className="text-[#6C5A59]">Email Address</span>
+                      <span className="font-semibold text-[#33151C]">
                         {guestEmail || 'mahesh.kuruva@email.com'}
                       </span>
                     </div>
 
-                    <div className="flex items-center justify-between py-1.5 border-b border-[#F0E5D8]/70">
-                      <span className="text-[#7A5B53]">Phone Number</span>
-                      <span className="font-semibold text-[#2B181C]">
+                    <div className="flex items-center justify-between py-2 border-b border-[#EFE6DE]/70">
+                      <span className="text-[#6C5A59]">Phone Number</span>
+                      <span className="font-semibold text-[#33151C]">
                         {guestPhone || '+91 98765 43210'}
                       </span>
                     </div>
 
-                    <div className="flex items-center justify-between py-1.5 border-b border-[#F0E5D8]/70">
-                      <span className="text-[#7A5B53]">Payment Method</span>
-                      <span className="font-semibold text-[#2B181C]">
-                        {confirmedBooking?.paymentMethod || (paymentMethod === 'pay_at_venue' ? 'Pay at Restaurant' : 'Credit / Debit Card')}
+                    <div className="flex items-center justify-between py-2 border-b border-[#EFE6DE]/70">
+                      <span className="text-[#6C5A59]">Payment Method</span>
+                      <span className="font-semibold text-[#33151C]">
+                        {confirmedBooking?.paymentMethod || 'Credit / Debit Card (Razorpay)'}
                       </span>
                     </div>
 
-                    <div className="flex items-center justify-between py-1.5 border-b border-[#F0E5D8]/70">
-                      <span className="text-[#7A5B53]">Payment Status</span>
+                    <div className="flex items-center justify-between py-2 border-b border-[#EFE6DE]/70">
+                      <span className="text-[#6C5A59]">Payment Amount</span>
+                      <span className="font-bold text-[#5B1123]">
+                        {confirmedBooking?.amountPaid || `₹${payableNow}`}
+                      </span>
+                    </div>
+
+                    <div className="flex items-center justify-between py-2 border-b border-[#EFE6DE]/70">
+                      <span className="text-[#6C5A59]">Payment Status</span>
                       <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-bold bg-emerald-50 text-emerald-800 border border-emerald-200">
                         <Check className="w-3 h-3 text-emerald-600" />
-                        {confirmedBooking?.paymentStatus || (paymentMethod === 'pay_at_venue' ? 'Pending (Pay at Venue)' : 'Paid (₹525)')}
+                        {confirmedBooking?.paymentStatus || `Paid (₹${bookingAmount})`}
                       </span>
                     </div>
 
-                    <div className="py-1.5">
-                      <span className="text-[#7A5B53] block mb-1">Special Requests</span>
-                      <span className="font-semibold text-[#2B181C] block leading-relaxed">
+                    {confirmedBooking?.razorpayPaymentId && (
+                      <div className="flex items-center justify-between py-2 border-b border-[#EFE6DE]/70">
+                        <span className="text-[#6C5A59]">Transaction ID</span>
+                        <span className="font-mono text-xs font-semibold text-[#33151C]">
+                          {confirmedBooking.razorpayPaymentId}
+                        </span>
+                      </div>
+                    )}
+
+                    <div className="py-2">
+                      <span className="text-[#6C5A59] block mb-1">Special Requests</span>
+                      <span className="font-semibold text-[#33151C] block leading-relaxed">
                         {specialRequests || 'Birthday celebration setup, if possible.'}
                       </span>
                     </div>
@@ -3916,14 +4174,22 @@ export const BookTablePage = () => {
               </div>
             </div>
 
-            {/* Bottom Action Buttons in Step 4: Full Connection into Next Flow Steps */}
+            {/* Bottom Action Buttons in Step 5: Direct customer to Scan Table QR when arriving at restaurant */}
             <div className="mt-8 flex flex-wrap items-center justify-center gap-3">
               <Link
-                to={`/menu?table=${currentTableObj?.id || 'T01'}`}
+                to={`/qr?table=${currentTableObj?.id || 'T01'}`}
                 className="bg-[#FABE24] hover:bg-[#E5AC20] text-[#2B181C] font-bold text-xs sm:text-sm px-6 py-3.5 rounded-full shadow-md hover:shadow-xl transition-all flex items-center gap-2 cursor-pointer hover:scale-105 active:scale-95"
               >
-                <UtensilsCrossed className="w-4 h-4 text-[#2B181C]" />
-                <span>Pre-Order Dishes (Food Menu)</span>
+                <QrCode className="w-4 h-4 text-[#2B181C]" />
+                <span>Scan Table QR at Restaurant</span>
+              </Link>
+
+              <Link
+                to="/menu"
+                className="bg-white border border-[#EFE6DE] text-[#5B1123] hover:bg-[#FAF5F2] font-medium text-xs sm:text-sm px-5 py-3.5 rounded-full shadow-xs transition-all flex items-center gap-2 cursor-pointer hover:scale-105"
+              >
+                <UtensilsCrossed className="w-4 h-4 text-[#5B1123]" />
+                <span>View Menu</span>
               </Link>
 
               <Link

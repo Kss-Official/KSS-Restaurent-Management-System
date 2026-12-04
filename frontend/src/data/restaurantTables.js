@@ -9,7 +9,7 @@ export const indoorTables = [
     area: 'Northwest Salon',
     hall: 'Indoor Hall',
     desc: 'Intimate two-guest table along the northwest corridor with warm golden glow',
-    image: '/table_thumb_t01.jpg',
+    image: '/table_thumb_t01.jpg?v=2',
     position: { top: '31.7%', left: '19.1%' }
   },
   {
@@ -21,7 +21,7 @@ export const indoorTables = [
     area: 'West Archway Promenade',
     hall: 'Indoor Hall',
     desc: 'Cozy two-guest round table beside the architectural wall sconces',
-    image: '/table_thumb_t02.jpg',
+    image: '/table_thumb_t02.jpg?v=2',
     position: { top: '52.1%', left: '18.0%' }
   },
   {
@@ -33,7 +33,7 @@ export const indoorTables = [
     area: 'Southwest Terrace',
     hall: 'Indoor Hall',
     desc: 'Spacious two-guest table beside the lush indoor palm arrangements',
-    image: '/table_thumb_t03.jpg',
+    image: '/table_thumb_t03.jpg?v=2',
     position: { top: '75.9%', left: '15.8%' }
   },
   {
@@ -45,7 +45,7 @@ export const indoorTables = [
     area: 'Grand Chandelier Aisle (North)',
     hall: 'Indoor Hall',
     desc: 'Central four-guest round dining table directly below the crystal chandelier',
-    image: '/table_thumb_t04.jpg',
+    image: '/table_thumb_t04.jpg?v=2',
     position: { top: '32.2%', left: '41.3%' }
   },
   {
@@ -57,7 +57,7 @@ export const indoorTables = [
     area: 'Central Marble Atrium',
     hall: 'Indoor Hall',
     desc: 'Prime central round dining table with burgundy velvet armchairs & grand view',
-    image: '/table_thumb_t05.jpg',
+    image: '/table_thumb_t05.jpg?v=2',
     position: { top: '52.5%', left: '38.1%' }
   },
   {
@@ -69,19 +69,19 @@ export const indoorTables = [
     area: 'Foyer Garden Aisle',
     hall: 'Indoor Hall',
     desc: 'Four-guest round table flanking the palm greenery and main dining hall view',
-    image: '/table_thumb_t06.jpg',
+    image: '/table_thumb_t06.jpg?v=2',
     position: { top: '76.6%', left: '39.0%' }
   },
   {
     id: 'T07',
     name: 'Table T07',
-    type: '4-Seater',
-    capacity: 4,
-    seats: ['S1', 'S2', 'S3', 'S4'],
+    type: '6-Seater',
+    capacity: 6,
+    seats: ['S1', 'S2', 'S3', 'S4', 'S5', 'S6'],
     area: 'Northeast Banquet Corner',
     hall: 'Indoor Hall',
-    desc: 'Square four-guest table framed by illuminated archways and marble reflections',
-    image: '/table_thumb_t07.jpg',
+    desc: 'Spacious rectangular six-guest banquet table framed by illuminated archways and marble reflections',
+    image: '/table_thumb_t07.jpg?v=2',
     position: { top: '31.2%', left: '72.8%' }
   },
   {
@@ -93,7 +93,7 @@ export const indoorTables = [
     area: 'East Archway Salon',
     hall: 'Indoor Hall',
     desc: 'Custom square dining table with plush velvet chairs near the east archways',
-    image: '/table_thumb_t08.jpg',
+    image: '/table_thumb_t08.jpg?v=2',
     position: { top: '52.3%', left: '58.3%' }
   },
   {
@@ -105,7 +105,7 @@ export const indoorTables = [
     area: 'Southeast Grand Banquet',
     hall: 'Indoor Hall',
     desc: 'Six-guest rectangular banquet table for celebrations and dinner parties',
-    image: '/table_thumb_t09.jpg',
+    image: '/table_thumb_t09.jpg?v=2',
     position: { top: '77.4%', left: '66.2%' }
   },
   {
@@ -117,7 +117,7 @@ export const indoorTables = [
     area: 'East VIP Promenade',
     hall: 'Indoor Hall',
     desc: 'Spacious rectangular six-guest banquet table overlooking the grand double doors',
-    image: '/table_thumb_t10.jpg',
+    image: '/table_thumb_t10.jpg?v=2',
     position: { top: '53.0%', left: '82.9%' }
   }
 ];
@@ -133,7 +133,7 @@ export const outdoorTables = [
     area: 'Balcony Promenade West',
     hall: 'Outdoor Sky Terrace',
     desc: 'Intimate two-guest table along the rooftop balustrade overlooking the glittering skyline',
-    image: '/lunar_outdoor_table_zoom.jpg',
+    image: '/lunar_outdoor_view_t11.jpg',
     position: { top: '36.8%', left: '37.6%' },
     isOutdoor: true
   },
@@ -146,7 +146,7 @@ export const outdoorTables = [
     area: 'Balcony Promenade East',
     hall: 'Outdoor Sky Terrace',
     desc: 'Intimate two-guest table along the rooftop balustrade with panoramic evening views',
-    image: '/lunar_outdoor_table_zoom.jpg',
+    image: '/lunar_outdoor_view_t12.jpg',
     position: { top: '36.8%', left: '69.2%' },
     isOutdoor: true
   },
@@ -159,7 +159,7 @@ export const outdoorTables = [
     area: 'Sunset West Terrace',
     hall: 'Outdoor Sky Terrace',
     desc: 'Four-guest round dining table beneath the lighted palm canopy on the west terrace',
-    image: '/lunar_outdoor_table_zoom.jpg',
+    image: '/lunar_outdoor_view_t13.jpg',
     position: { top: '50.6%', left: '25.2%' },
     isOutdoor: true
   },
@@ -172,7 +172,7 @@ export const outdoorTables = [
     area: 'Central Palm Court',
     hall: 'Outdoor Sky Terrace',
     desc: 'Signature four-guest round dining table in the heart of the illuminated outdoor terrace',
-    image: '/lunar_outdoor_table_zoom.jpg',
+    image: '/lunar_outdoor_view_t14.jpg',
     position: { top: '46.8%', left: '53.4%' },
     isOutdoor: true
   },
@@ -185,7 +185,7 @@ export const outdoorTables = [
     area: 'Skyline East Terrace',
     hall: 'Outdoor Sky Terrace',
     desc: 'Four-guest round dining table framing the glowing architectural glass facade & lanterns',
-    image: '/lunar_outdoor_table_zoom.jpg',
+    image: '/lunar_outdoor_view_t15.jpg',
     position: { top: '52.0%', left: '81.2%' },
     isOutdoor: true
   },
@@ -198,7 +198,7 @@ export const outdoorTables = [
     area: 'Terrace Grand Courtyard',
     hall: 'Outdoor Sky Terrace',
     desc: 'Six-guest grand circular banquet dining table with premium center floral display',
-    image: '/lunar_outdoor_table_zoom.jpg',
+    image: '/lunar_outdoor_table_6seater.jpg',
     position: { top: '70.8%', left: '50.0%' },
     isOutdoor: true
   }

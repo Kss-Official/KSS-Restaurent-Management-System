@@ -1,7 +1,9 @@
-import React, { useState, useEffect } from 'react';
-import { Link } from 'react-router-dom';
+import React, { useState, useEffect, useMemo } from 'react';
+import { Link, useSearchParams } from 'react-router-dom';
 import QRCode from 'qrcode';
 import { indoorTables, outdoorTables, allTables } from '../../data/restaurantTables';
+import { useAuth } from '../../hooks/useAuth';
+import { useAppStore } from '../../store/store';
 import { 
   QrCode, 
   ExternalLink, 
@@ -15,10 +17,23 @@ import {
   Users,
   MapPin,
   Eye,
-  X
+  X,
+  Calendar
 } from 'lucide-react';
 
+const normalizeTableCode = (val) => {
+  if (!val) return '';
+  const clean = String(val).replace(/^Table\s*/i, '').replace('-', '').trim().toUpperCase();
+  if (/^\d+$/.test(clean)) return `T${clean.padStart(2, '0')}`;
+  return clean;
+};
+
 export const TableQRCodesPage = () => {
+  const [searchParams] = useSearchParams();
+  const requestedTable = normalizeTableCode(searchParams.get('table'));
+  const { currentUser, isAuthenticated } = useAuth();
+  const { bookings } = useAppStore();
+
   const [filterHall, setFilterHall] = useState('all'); // 'all' | 'indoor' | 'outdoor'
   const [filterType, setFilterType] = useState('all'); // 'all' | '2-Seater' | '4-Seater' | '6-Seater'
   const [searchQuery, setSearchQuery] = useState('');
@@ -26,13 +41,30 @@ export const TableQRCodesPage = () => {
   const [copiedTableId, setCopiedTableId] = useState(null);
   const [previewTable, setPreviewTable] = useState(null);
 
+  // Match active confirmed/checked-in booking for logged-in customer
+  const activeUserBooking = useMemo(() => {
+    if (!isAuthenticated || !currentUser || !bookings) return null;
+    return bookings.find((b) => {
+      const status = (b.status || '').toLowerCase();
+      if (status === 'cancelled' || status === 'completed') return false;
+      const matchesUser =
+        (b.userId && b.userId === currentUser.id) ||
+        (currentUser.email && b.email?.toLowerCase() === currentUser.email.toLowerCase()) ||
+        (currentUser.name && b.customerName?.toLowerCase() === currentUser.name.toLowerCase());
+      return matchesUser;
+    }) || null;
+  }, [isAuthenticated, currentUser, bookings]);
+
+  const highlightedTableId = requestedTable || normalizeTableCode(activeUserBooking?.table || activeUserBooking?.tableNo);
+  const highlightedTableObj = allTables.find((t) => t.id === highlightedTableId) || null;
+
   // Generate QR codes for all tables on mount
   useEffect(() => {
     const origin = window.location.origin;
     const generateAllQRs = async () => {
       const generated = {};
       for (const table of allTables) {
-        const targetUrl = `${origin}/menu?table=${table.id}`;
+        const targetUrl = `${origin}/menu?table=${table.id}&qr=1`;
         try {
           const dataUrl = await QRCode.toDataURL(targetUrl, {
             width: 320,
@@ -55,7 +87,7 @@ export const TableQRCodesPage = () => {
   }, []);
 
   const handleCopyLink = (tableId) => {
-    const url = `${window.location.origin}/menu?table=${tableId}`;
+    const url = `${window.location.origin}/menu?table=${tableId}&qr=1`;
     navigator.clipboard.writeText(url);
     setCopiedTableId(tableId);
     setTimeout(() => setCopiedTableId(null), 2000);
@@ -131,6 +163,43 @@ export const TableQRCodesPage = () => {
 
       {/* Main Content Area */}
       <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 pt-8 space-y-6">
+
+        {/* Highlighted Assigned / Reserved Table QR Banner */}
+        {highlightedTableObj && (
+          <div className="bg-white rounded-3xl border-2 border-[#5B1123]/25 p-5 sm:p-6 shadow-sm flex flex-col md:flex-row items-center justify-between gap-5 print:hidden">
+            <div className="flex items-center gap-4">
+              {qrCodeUrls[highlightedTableObj.id] && (
+                <div className="p-2 rounded-2xl bg-[#FAF5EE] border border-[#EADBCC] shrink-0">
+                  <img
+                    src={qrCodeUrls[highlightedTableObj.id]}
+                    alt={`QR for ${highlightedTableObj.name}`}
+                    className="w-20 h-20 rounded-xl bg-white p-1 border border-[#EADBCC]/60 object-contain"
+                  />
+                </div>
+              )}
+              <div className="space-y-1">
+                <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-emerald-50 text-emerald-800 border border-emerald-200 text-[11px] font-bold">
+                  <Calendar className="w-3 h-3 text-emerald-600" />
+                  <span>{activeUserBooking ? 'Your Reserved Table' : 'Selected Table QR'}</span>
+                </span>
+                <h2 className="font-serif text-xl sm:text-2xl font-bold text-[#2B181C]">
+                  {highlightedTableObj.name} &bull; {highlightedTableObj.type}
+                </h2>
+                <p className="text-xs text-[#7A5B53]">
+                  {highlightedTableObj.area} — Scan this table&apos;s QR code at the restaurant to unlock ordering on the Menu page.
+                </p>
+              </div>
+            </div>
+
+            <Link
+              to={`/menu?table=${highlightedTableObj.id}&qr=1`}
+              className="w-full md:w-auto inline-flex items-center justify-center gap-2 px-6 py-3 rounded-full bg-[#4C1824] hover:bg-[#38111A] text-white text-xs sm:text-sm font-bold shadow-md transition-all hover:scale-[1.02] active:scale-[0.98] whitespace-nowrap"
+            >
+              <QrCode className="w-4 h-4 text-[#FABE24]" />
+              <span>Scan Table {highlightedTableObj.id} QR & Open Menu</span>
+            </Link>
+          </div>
+        )}
         
         {/* Filter & Search Bar */}
         <div className="bg-white rounded-2xl border border-[#EADBCC] p-4 sm:p-5 shadow-xs flex flex-col md:flex-row items-stretch md:items-center justify-between gap-4 print:hidden">
@@ -188,12 +257,14 @@ export const TableQRCodesPage = () => {
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
           {filteredTables.map((table) => {
             const qrDataUrl = qrCodeUrls[table.id];
-            const targetUrl = `${window.location.origin}/menu?table=${table.id}`;
+            const targetUrl = `${window.location.origin}/menu?table=${table.id}&qr=1`;
 
             return (
               <div
                 key={table.id}
-                className="bg-white rounded-3xl border border-[#EADBCC] p-5 shadow-xs hover:shadow-md transition-all flex flex-col justify-between group print:break-inside-avoid print:border-2 print:border-black print:rounded-xl"
+                className={`bg-white rounded-3xl border p-5 shadow-xs hover:shadow-md transition-all flex flex-col justify-between group print:break-inside-avoid print:border-2 print:border-black print:rounded-xl ${
+                  highlightedTableId === table.id ? 'border-[#5B1123] ring-2 ring-[#5B1123]/15' : 'border-[#EADBCC]'
+                }`}
               >
                 <div>
                   {/* Card Header */}
@@ -253,19 +324,19 @@ export const TableQRCodesPage = () => {
 
                   {/* Scannable Target URL */}
                   <div className="p-2 rounded-xl bg-[#FAF5EE]/70 border border-[#EADBCC]/60 text-[11px] font-mono text-[#7A5B53] truncate text-center mb-4">
-                    /menu?table={table.id}
+                    /menu?table={table.id}&amp;qr=1
                   </div>
                 </div>
 
                 {/* Card Action Buttons */}
                 <div className="space-y-2 pt-2 border-t border-[#F0E5D8] print:hidden">
-                  {/* Test Scan / Open Menu directly */}
+                  {/* Scan QR / Redirect to Menu */}
                   <Link
-                    to={`/menu?table=${table.id}`}
+                    to={`/menu?table=${table.id}&qr=1`}
                     className="w-full bg-[#4C1824] hover:bg-[#38111A] text-white py-2 px-3 rounded-xl text-xs font-semibold flex items-center justify-center gap-1.5 transition-all shadow-xs cursor-pointer"
                   >
                     <ExternalLink className="w-3.5 h-3.5 text-[#FABE24]" />
-                    <span>Test Scan (Open Menu)</span>
+                    <span>Scan QR (Open Menu)</span>
                   </Link>
 
                   <div className="grid grid-cols-3 gap-1.5">

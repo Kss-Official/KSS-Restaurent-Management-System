@@ -81,7 +81,7 @@ export const LoginPage = ({ initialSignUp = false }) => {
       else if (lower.includes('reception')) role = ROLES.RECEPTIONIST;
       else if (lower.includes('waiter')) role = ROLES.WAITER;
 
-      login(role, { email, name: email.split('@')[0] });
+      login(role, { email, role, name: email.split('@')[0] });
       setLoading(false);
       redirectToRole(role);
     }, 500);
@@ -139,9 +139,52 @@ export const LoginPage = ({ initialSignUp = false }) => {
   };
 
   const redirectToRole = (role) => {
-    if (redirectPath && (role === ROLES.CUSTOMER || role === ROLES.ADMIN)) {
-      navigate(redirectPath);
-      return;
+    // If a redirectPath was present in URL query
+    if (redirectPath) {
+      if (role === ROLES.CUSTOMER) {
+        navigate(redirectPath);
+        return;
+      }
+      if (role === ROLES.ADMIN) {
+        if (redirectPath.startsWith('/admin')) {
+          navigate(redirectPath);
+          return;
+        }
+        navigate('/admin');
+        return;
+      }
+      if (role === ROLES.MANAGER) {
+        if (redirectPath.startsWith('/manager')) {
+          navigate(redirectPath);
+          return;
+        }
+        navigate('/manager');
+        return;
+      }
+      if (role === ROLES.RECEPTIONIST) {
+        if (redirectPath.startsWith('/receptionist')) {
+          navigate(redirectPath);
+          return;
+        }
+        navigate('/receptionist');
+        return;
+      }
+      if (role === ROLES.KITCHEN) {
+        if (redirectPath.startsWith('/kitchen')) {
+          navigate(redirectPath);
+          return;
+        }
+        navigate('/kitchen');
+        return;
+      }
+      if (role === ROLES.WAITER) {
+        if (redirectPath.startsWith('/waiter')) {
+          navigate(redirectPath);
+          return;
+        }
+        navigate('/waiter');
+        return;
+      }
     }
 
     switch (role) {
@@ -168,20 +211,20 @@ export const LoginPage = ({ initialSignUp = false }) => {
   };
 
   return (
-    <div className="relative min-h-screen w-full flex items-center justify-center p-4 sm:p-6 overflow-y-auto bg-[#FAF7F2] font-hanken">
+    <div className="relative min-h-[100dvh] w-full overflow-x-hidden overscroll-y-none flex flex-col sm:flex-row items-center justify-start sm:justify-center px-4 pt-4 pb-6 sm:p-6 bg-[#FAF7F2] font-hanken">
       
-      {/* Background Image (Matching Reference Image) */}
-      <div className="fixed inset-0 z-0">
+      {/* Background Image (Fixed & locked inside viewport) */}
+      <div className="fixed inset-0 z-0 overflow-hidden pointer-events-none select-none">
         <img
           src="/login-bg-culinary.jpg"
           alt="Aura Dining culinary ambience"
-          className="w-full h-full object-cover select-none"
+          className="w-full h-full object-cover"
         />
         <div className="absolute inset-0 bg-black/5" />
       </div>
 
-      {/* Top Left Decorative Curved Maroon Header with Gold Border */}
-      <div className="fixed top-0 left-0 w-64 sm:w-80 h-32 sm:h-38 z-10 pointer-events-none select-none">
+      {/* Desktop Top Left Decorative Curved Maroon Header with Gold Border (sm+ only) */}
+      <div className="hidden sm:block fixed top-0 left-0 w-80 h-38 z-10 pointer-events-none select-none">
         <svg
           viewBox="0 0 380 180"
           className="w-full h-full drop-shadow-md"
@@ -201,29 +244,40 @@ export const LoginPage = ({ initialSignUp = false }) => {
         </svg>
       </div>
 
-      {/* Back to Website Pill Button (nested inside the top-left curve) */}
+      {/* Desktop Back to Website Pill Button (sm+ only, unchanged) */}
       <Link
         to="/"
-        className="fixed top-4 left-4 sm:top-5 sm:left-5 z-20 inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full border border-white/45 bg-white/10 hover:bg-white/20 text-white text-xs font-semibold backdrop-blur-xs transition-all shadow-xs cursor-pointer hover:scale-105 active:scale-95"
+        className="hidden sm:inline-flex fixed top-5 left-5 z-20 items-center gap-1.5 px-3.5 py-1.5 rounded-full border border-white/45 bg-white/10 hover:bg-white/20 text-white text-xs font-semibold backdrop-blur-xs transition-colors shadow-xs cursor-pointer hover:scale-105 active:scale-95"
       >
         <ArrowLeft className="w-3.5 h-3.5 text-white" />
         <span>Back to Website</span>
       </Link>
 
+      {/* Mobile Top Action Bar (Cleanly aligned above card, never overlapped behind card) */}
+      <div className="sm:hidden relative z-10 w-full max-w-[430px] flex items-center justify-between mb-3">
+        <Link
+          to="/"
+          className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full border border-[#C8A66B]/60 bg-[#671628] text-white text-xs font-semibold shadow-sm active:opacity-90"
+        >
+          <ArrowLeft className="w-3.5 h-3.5 text-white" />
+          <span>Back to Website</span>
+        </Link>
+      </div>
+
       {/* Main Authentication Card */}
-      <div className="relative z-10 max-w-[430px] w-full bg-[#FFFDFB] rounded-[30px] shadow-[0_20px_50px_rgba(0,0,0,0.18)] border border-[#EFE5DC] px-7 py-6 sm:px-8 sm:py-7 my-auto transition-all duration-300">
+      <div className="relative z-10 max-w-[430px] w-full bg-[#FFFDFB] rounded-[24px] sm:rounded-[30px] shadow-[0_20px_50px_rgba(0,0,0,0.18)] border border-[#EFE5DC] px-5 py-5 sm:px-8 sm:py-7 sm:my-auto">
         
         {/* Top Circular Maroon Logo with White Crossed Utensils */}
         <div className="text-center">
-          <div className="w-14 h-14 rounded-full bg-[#671628] text-white flex items-center justify-center mx-auto shadow-md shadow-[#671628]/25 shrink-0">
-            <UtensilsCrossed className="w-6 h-6 text-white" />
+          <div className="w-12 h-12 sm:w-14 sm:h-14 rounded-full bg-[#671628] text-white flex items-center justify-center mx-auto shadow-md shadow-[#671628]/25 shrink-0">
+            <UtensilsCrossed className="w-5 h-5 sm:w-6 sm:h-6 text-white" />
           </div>
 
-          <h2 className="font-serif text-xl sm:text-[22px] font-semibold text-[#671628] tracking-wide mt-2.5">
+          <h2 className="font-serif text-lg sm:text-[22px] font-semibold text-[#671628] tracking-wide mt-2 sm:mt-2.5">
             Aura Dining
           </h2>
 
-          <h1 className="font-serif text-[28px] sm:text-[32px] font-bold text-[#1F1A1B] leading-tight mt-0.5">
+          <h1 className="font-serif text-[26px] sm:text-[32px] font-bold text-[#1F1A1B] leading-tight mt-0.5">
             {isSignUp ? 'Create Account' : 'Login'}
           </h1>
 
@@ -234,7 +288,7 @@ export const LoginPage = ({ initialSignUp = false }) => {
           </p>
 
           {/* Decorative Divider: Line with center maroon dot (Matching Reference Image) */}
-          <div className="flex items-center justify-center my-3 w-36 mx-auto">
+          <div className="flex items-center justify-center my-2.5 sm:my-3 w-36 mx-auto">
             <div className="h-px bg-[#EADBCC] flex-1" />
             <div className="w-1.5 h-1.5 rounded-full bg-[#671628] mx-2 shrink-0" />
             <div className="h-px bg-[#EADBCC] flex-1" />
@@ -249,7 +303,7 @@ export const LoginPage = ({ initialSignUp = false }) => {
 
         {/* -------------------- VIEW 1: LOGIN CARD -------------------- */}
         {!isSignUp ? (
-          <div className="animate-in fade-in zoom-in-95 duration-200">
+          <div className="animate-in fade-in duration-150">
             {/* Notice Alert Banner */}
             <div className="mb-2.5 px-3 py-1.5 bg-[#FEECEC] border border-[#FCD6D6] rounded-xl flex items-center justify-center gap-1.5 text-center">
               <Lock className="w-3.5 h-3.5 text-[#671628] shrink-0" />
@@ -272,54 +326,54 @@ export const LoginPage = ({ initialSignUp = false }) => {
               <button
                 type="button"
                 onClick={() => handleQuickRoleLogin(ROLES.CUSTOMER)}
-                className="px-2 py-1.5 rounded-xl bg-white hover:bg-[#FAF0EB] text-[#2D2224] hover:text-[#671628] border border-[#EADBCC] font-semibold transition-all flex items-center justify-center gap-1.5 shadow-2xs hover:scale-105 active:scale-95 cursor-pointer group"
+                className="min-w-0 px-2 py-1.5 rounded-xl bg-white hover:bg-[#FAF0EB] text-[#2D2224] hover:text-[#671628] border border-[#EADBCC] font-semibold transition-colors flex items-center justify-center gap-1.5 shadow-2xs sm:hover:scale-105 cursor-pointer group"
               >
-                <UserCheck className="w-3.5 h-3.5 text-[#D97706] group-hover:scale-110 transition-transform shrink-0" />
+                <UserCheck className="w-3.5 h-3.5 text-[#D97706] shrink-0" />
                 <span className="truncate">Customer</span>
               </button>
 
               <button
                 type="button"
                 onClick={() => handleQuickRoleLogin(ROLES.ADMIN)}
-                className="px-2 py-1.5 rounded-xl bg-white hover:bg-[#FAF0EB] text-[#2D2224] hover:text-[#671628] border border-[#EADBCC] font-semibold transition-all flex items-center justify-center gap-1.5 shadow-2xs hover:scale-105 active:scale-95 cursor-pointer group"
+                className="min-w-0 px-2 py-1.5 rounded-xl bg-white hover:bg-[#FAF0EB] text-[#2D2224] hover:text-[#671628] border border-[#EADBCC] font-semibold transition-colors flex items-center justify-center gap-1.5 shadow-2xs sm:hover:scale-105 cursor-pointer group"
               >
-                <ShieldCheck className="w-3.5 h-3.5 text-[#D97706] group-hover:scale-110 transition-transform shrink-0" />
+                <ShieldCheck className="w-3.5 h-3.5 text-[#D97706] shrink-0" />
                 <span className="truncate">Admin</span>
               </button>
 
               <button
                 type="button"
                 onClick={() => handleQuickRoleLogin(ROLES.MANAGER)}
-                className="px-2 py-1.5 rounded-xl bg-white hover:bg-[#FAF0EB] text-[#2D2224] hover:text-[#671628] border border-[#EADBCC] font-semibold transition-all flex items-center justify-center gap-1.5 shadow-2xs hover:scale-105 active:scale-95 cursor-pointer group"
+                className="min-w-0 px-2 py-1.5 rounded-xl bg-white hover:bg-[#FAF0EB] text-[#2D2224] hover:text-[#671628] border border-[#EADBCC] font-semibold transition-colors flex items-center justify-center gap-1.5 shadow-2xs sm:hover:scale-105 cursor-pointer group"
               >
-                <Briefcase className="w-3.5 h-3.5 text-[#D97706] group-hover:scale-110 transition-transform shrink-0" />
+                <Briefcase className="w-3.5 h-3.5 text-[#D97706] shrink-0" />
                 <span className="truncate">Manager</span>
               </button>
 
               <button
                 type="button"
                 onClick={() => handleQuickRoleLogin(ROLES.KITCHEN)}
-                className="px-2 py-1.5 rounded-xl bg-white hover:bg-[#FAF0EB] text-[#2D2224] hover:text-[#671628] border border-[#EADBCC] font-semibold transition-all flex items-center justify-center gap-1.5 shadow-2xs hover:scale-105 active:scale-95 cursor-pointer group"
+                className="min-w-0 px-2 py-1.5 rounded-xl bg-white hover:bg-[#FAF0EB] text-[#2D2224] hover:text-[#671628] border border-[#EADBCC] font-semibold transition-colors flex items-center justify-center gap-1.5 shadow-2xs sm:hover:scale-105 cursor-pointer group"
               >
-                <ChefHat className="w-3.5 h-3.5 text-[#D97706] group-hover:scale-110 transition-transform shrink-0" />
+                <ChefHat className="w-3.5 h-3.5 text-[#D97706] shrink-0" />
                 <span className="truncate">Kitchen</span>
               </button>
 
               <button
                 type="button"
                 onClick={() => handleQuickRoleLogin(ROLES.RECEPTIONIST)}
-                className="px-2 py-1.5 rounded-xl bg-white hover:bg-[#FAF0EB] text-[#2D2224] hover:text-[#671628] border border-[#EADBCC] font-semibold transition-all flex items-center justify-center gap-1.5 shadow-2xs hover:scale-105 active:scale-95 cursor-pointer group"
+                className="min-w-0 px-2 py-1.5 rounded-xl bg-white hover:bg-[#FAF0EB] text-[#2D2224] hover:text-[#671628] border border-[#EADBCC] font-semibold transition-colors flex items-center justify-center gap-1.5 shadow-2xs sm:hover:scale-105 cursor-pointer group"
               >
-                <ConciergeBell className="w-3.5 h-3.5 text-[#D97706] group-hover:scale-110 transition-transform shrink-0" />
+                <ConciergeBell className="w-3.5 h-3.5 text-[#D97706] shrink-0" />
                 <span className="truncate">Reception</span>
               </button>
 
               <button
                 type="button"
                 onClick={() => handleQuickRoleLogin(ROLES.WAITER)}
-                className="px-2 py-1.5 rounded-xl bg-white hover:bg-[#FAF0EB] text-[#2D2224] hover:text-[#671628] border border-[#EADBCC] font-semibold transition-all flex items-center justify-center gap-1.5 shadow-2xs hover:scale-105 active:scale-95 cursor-pointer group"
+                className="min-w-0 px-2 py-1.5 rounded-xl bg-white hover:bg-[#FAF0EB] text-[#2D2224] hover:text-[#671628] border border-[#EADBCC] font-semibold transition-colors flex items-center justify-center gap-1.5 shadow-2xs sm:hover:scale-105 cursor-pointer group"
               >
-                <Users className="w-3.5 h-3.5 text-[#D97706] group-hover:scale-110 transition-transform shrink-0" />
+                <Users className="w-3.5 h-3.5 text-[#D97706] shrink-0" />
                 <span className="truncate">Waiter</span>
               </button>
             </div>
@@ -348,7 +402,7 @@ export const LoginPage = ({ initialSignUp = false }) => {
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
                     required
-                    className="w-full text-xs rounded-xl border border-[#EADBCC] bg-[#FFFDFB] pl-11 pr-3 py-2.5 text-[#2D2224] focus:outline-hidden focus:border-[#671628] focus:ring-1 focus:ring-[#671628] transition-all"
+                    className="w-full text-base sm:text-xs rounded-xl border border-[#EADBCC] bg-[#FFFDFB] pl-11 pr-3 py-2 sm:py-2.5 text-[#2D2224] focus:outline-hidden focus:border-[#671628] focus:ring-1 focus:ring-[#671628] transition-colors"
                   />
                 </div>
               </div>
@@ -366,7 +420,7 @@ export const LoginPage = ({ initialSignUp = false }) => {
                     value={password}
                     onChange={(e) => setPassword(e.target.value)}
                     required
-                    className="w-full text-xs rounded-xl border border-[#EADBCC] bg-[#FFFDFB] pl-11 pr-11 py-2.5 text-[#2D2224] focus:outline-hidden focus:border-[#671628] focus:ring-1 focus:ring-[#671628] transition-all"
+                    className="w-full text-base sm:text-xs rounded-xl border border-[#EADBCC] bg-[#FFFDFB] pl-11 pr-11 py-2 sm:py-2.5 text-[#2D2224] focus:outline-hidden focus:border-[#671628] focus:ring-1 focus:ring-[#671628] transition-colors"
                   />
                   <button
                     type="button"
@@ -402,7 +456,7 @@ export const LoginPage = ({ initialSignUp = false }) => {
               <button
                 type="submit"
                 disabled={loading}
-                className="w-full py-2.5 rounded-xl bg-[#671628] hover:bg-[#521120] text-white font-medium text-xs sm:text-[13px] shadow-md shadow-[#671628]/25 flex items-center justify-center gap-1.5 transition-all hover:scale-[1.01] active:scale-[0.99] cursor-pointer mt-2.5 disabled:opacity-70"
+                className="w-full py-2.5 rounded-xl bg-[#671628] hover:bg-[#521120] text-white font-medium text-xs sm:text-[13px] shadow-md shadow-[#671628]/25 flex items-center justify-center gap-1.5 transition-colors cursor-pointer mt-2.5 disabled:opacity-70"
               >
                 <span>{loading ? 'Logging in...' : 'Login'}</span>
                 {!loading && <ArrowRight className="w-3.5 h-3.5" />}
@@ -430,7 +484,7 @@ export const LoginPage = ({ initialSignUp = false }) => {
           </div>
         ) : (
           /* -------------------- VIEW 2: SIGN UP CARD (MATCHING REFERENCE IMAGE) -------------------- */
-          <div className="animate-in fade-in zoom-in-95 duration-200">
+          <div className="animate-in fade-in duration-150">
             <form onSubmit={handleSignUpSubmit} className="space-y-3 pt-1" autoComplete="off">
               
               {/* Full Name */}
@@ -443,7 +497,7 @@ export const LoginPage = ({ initialSignUp = false }) => {
                   onChange={(e) => setSignUpData({ ...signUpData, fullName: e.target.value })}
                   required
                   autoComplete="off"
-                  className="w-full text-xs rounded-xl border border-[#EADBCC] bg-[#FFFDFB] pl-11 pr-3 py-2.5 text-[#2D2224] placeholder:text-[#524346] placeholder:font-normal focus:outline-hidden focus:border-[#671628] focus:ring-1 focus:ring-[#671628] transition-all"
+                  className="w-full text-base sm:text-xs rounded-xl border border-[#EADBCC] bg-[#FFFDFB] pl-11 pr-3 py-2 sm:py-2.5 text-[#2D2224] placeholder:text-[#524346] placeholder:font-normal focus:outline-hidden focus:border-[#671628] focus:ring-1 focus:ring-[#671628] transition-colors"
                 />
               </div>
 
@@ -457,7 +511,7 @@ export const LoginPage = ({ initialSignUp = false }) => {
                   onChange={(e) => setSignUpData({ ...signUpData, email: e.target.value })}
                   required
                   autoComplete="off"
-                  className="w-full text-xs rounded-xl border border-[#EADBCC] bg-[#FFFDFB] pl-11 pr-3 py-2.5 text-[#2D2224] placeholder:text-[#524346] placeholder:font-normal focus:outline-hidden focus:border-[#671628] focus:ring-1 focus:ring-[#671628] transition-all"
+                  className="w-full text-base sm:text-xs rounded-xl border border-[#EADBCC] bg-[#FFFDFB] pl-11 pr-3 py-2 sm:py-2.5 text-[#2D2224] placeholder:text-[#524346] placeholder:font-normal focus:outline-hidden focus:border-[#671628] focus:ring-1 focus:ring-[#671628] transition-colors"
                 />
               </div>
 
@@ -471,7 +525,7 @@ export const LoginPage = ({ initialSignUp = false }) => {
                   onChange={(e) => setSignUpData({ ...signUpData, phone: e.target.value })}
                   required
                   autoComplete="off"
-                  className="w-full text-xs rounded-xl border border-[#EADBCC] bg-[#FFFDFB] pl-11 pr-3 py-2.5 text-[#2D2224] placeholder:text-[#524346] placeholder:font-normal focus:outline-hidden focus:border-[#671628] focus:ring-1 focus:ring-[#671628] transition-all"
+                  className="w-full text-base sm:text-xs rounded-xl border border-[#EADBCC] bg-[#FFFDFB] pl-11 pr-3 py-2 sm:py-2.5 text-[#2D2224] placeholder:text-[#524346] placeholder:font-normal focus:outline-hidden focus:border-[#671628] focus:ring-1 focus:ring-[#671628] transition-colors"
                 />
               </div>
 
@@ -485,7 +539,7 @@ export const LoginPage = ({ initialSignUp = false }) => {
                   onChange={(e) => setSignUpData({ ...signUpData, password: e.target.value })}
                   required
                   autoComplete="new-password"
-                  className="w-full text-xs rounded-xl border border-[#EADBCC] bg-[#FFFDFB] pl-11 pr-11 py-2.5 text-[#2D2224] placeholder:text-[#524346] placeholder:font-normal focus:outline-hidden focus:border-[#671628] focus:ring-1 focus:ring-[#671628] transition-all"
+                  className="w-full text-base sm:text-xs rounded-xl border border-[#EADBCC] bg-[#FFFDFB] pl-11 pr-11 py-2 sm:py-2.5 text-[#2D2224] placeholder:text-[#524346] placeholder:font-normal focus:outline-hidden focus:border-[#671628] focus:ring-1 focus:ring-[#671628] transition-colors"
                 />
                 <button
                   type="button"
@@ -506,7 +560,7 @@ export const LoginPage = ({ initialSignUp = false }) => {
                   onChange={(e) => setSignUpData({ ...signUpData, confirmPassword: e.target.value })}
                   required
                   autoComplete="new-password"
-                  className="w-full text-xs rounded-xl border border-[#EADBCC] bg-[#FFFDFB] pl-11 pr-11 py-2.5 text-[#2D2224] placeholder:text-[#524346] placeholder:font-normal focus:outline-hidden focus:border-[#671628] focus:ring-1 focus:ring-[#671628] transition-all"
+                  className="w-full text-base sm:text-xs rounded-xl border border-[#EADBCC] bg-[#FFFDFB] pl-11 pr-11 py-2 sm:py-2.5 text-[#2D2224] placeholder:text-[#524346] placeholder:font-normal focus:outline-hidden focus:border-[#671628] focus:ring-1 focus:ring-[#671628] transition-colors"
                 />
                 <button
                   type="button"
@@ -528,7 +582,7 @@ export const LoginPage = ({ initialSignUp = false }) => {
                     id="signup-role"
                     value={signUpData.role}
                     onChange={(e) => setSignUpData({ ...signUpData, role: e.target.value })}
-                    className="w-full text-xs rounded-xl border border-[#EADBCC] bg-[#FFFDFB] pl-11 pr-10 py-2.5 text-[#2D2224] appearance-none focus:outline-hidden focus:border-[#671628] focus:ring-1 focus:ring-[#671628] transition-all cursor-pointer"
+                    className="w-full text-base sm:text-xs rounded-xl border border-[#EADBCC] bg-[#FFFDFB] pl-11 pr-10 py-2 sm:py-2.5 text-[#2D2224] appearance-none focus:outline-hidden focus:border-[#671628] focus:ring-1 focus:ring-[#671628] transition-colors cursor-pointer"
                   >
                     <option value="" disabled>Select Role</option>
                     <option value={ROLES.CUSTOMER}>Customer</option>
@@ -546,7 +600,7 @@ export const LoginPage = ({ initialSignUp = false }) => {
               <button
                 type="submit"
                 disabled={loading}
-                className="w-full py-2.5 rounded-xl bg-[#671628] hover:bg-[#521120] text-white font-medium text-xs sm:text-[13px] shadow-md shadow-[#671628]/25 flex items-center justify-center gap-1.5 transition-all hover:scale-[1.01] active:scale-[0.99] cursor-pointer mt-3 disabled:opacity-70"
+                className="w-full py-2.5 rounded-xl bg-[#671628] hover:bg-[#521120] text-white font-medium text-xs sm:text-[13px] shadow-md shadow-[#671628]/25 flex items-center justify-center gap-1.5 transition-colors cursor-pointer mt-3 disabled:opacity-70"
               >
                 <span>{loading ? 'Creating Account...' : 'Create Account'}</span>
                 {!loading && <ArrowRight className="w-3.5 h-3.5" />}

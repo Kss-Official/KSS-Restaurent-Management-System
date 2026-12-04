@@ -37,6 +37,11 @@ export class ErrorBoundary extends React.Component {
             <p className="text-xs text-[#75696B]">
               The page encountered an unexpected issue. Click below to reload and restore view.
             </p>
+            {this.state.error && (
+              <div className="text-left text-[11px] bg-red-50 border border-red-200 p-2.5 rounded-xl text-red-700 overflow-x-auto max-h-32 font-mono">
+                {this.state.error.toString()}
+              </div>
+            )}
             <button
               type="button"
               onClick={this.handleReset}

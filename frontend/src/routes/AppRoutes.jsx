@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect } from 'react';
 import { Routes, Route, Outlet, useLocation, Navigate } from 'react-router-dom';
 import Navbar from '../components/layout/Navbar';
 import Footer from '../components/layout/Footer';
@@ -48,6 +48,10 @@ const PublicLayout = () => {
   // Pages with full-bleed top hero banner under the floating glass navbar
   const isFullBleedHero = location.pathname === '/' || location.pathname === '/menu' || location.pathname === '/about' || location.pathname === '/reviews' || location.pathname === '/blogs';
   const isReservationPage = location.pathname === '/book-table' || location.pathname === '/reserve' || location.pathname === '/customer/book-table';
+
+  useEffect(() => {
+    window.scrollTo({ top: 0, behavior: 'instant' });
+  }, [location.pathname]);
 
   return (
     <div className="min-h-screen flex flex-col bg-[#FAF7F2]">
@@ -115,7 +119,7 @@ export const AppRoutes = () => {
         <Route
           path="/customer/profile"
           element={
-            <ProtectedRoute allowedRoles={[ROLES.CUSTOMER, ROLES.ADMIN]}>
+            <ProtectedRoute allowedRoles={Object.values(ROLES)}>
               <ProfilePage />
             </ProtectedRoute>
           }

@@ -667,6 +667,97 @@ export const INITIAL_ADMIN_STAFF = [
   { id: 8, name: "Alan Cross", role: "Bartender", email: "alan@lunar.com", phone: "+91 98765 00007", shift: "Evening Lounge", status: "Active", salary: "₹40,000", joined: "20 Jul 2024" }
 ];
 
+export const INITIAL_ROLES_PERMISSIONS = [
+  {
+    id: 'admin',
+    role: 'Admin',
+    badge: 'Full Access',
+    summary: 'Full access to all modules',
+    iconKey: 'admin',
+    iconBg: 'bg-[#FDF2F4] text-[#5B1123] border-[#F5D8DE]',
+    permissions: [
+      'View all modules',
+      'Add, edit and delete staff',
+      'Create and manage roles',
+      'Assign permissions',
+      'Manage menu and food categories',
+      'Manage orders and reservations',
+      'View reports and analytics',
+      'Manage restaurant settings'
+    ]
+  },
+  {
+    id: 'manager',
+    role: 'Manager',
+    summary: 'Manage restaurant operations, staff assignments, tables and reports',
+    iconKey: 'manager',
+    iconBg: 'bg-[#FEF3C7] text-[#B45309] border-[#FDE68A]',
+    permissions: [
+      'View dashboard',
+      'View all orders',
+      'Assign tables',
+      'Assign waiters',
+      'Manage staff schedules',
+      'Manage kitchen priorities',
+      'Manage customer complaints',
+      'View sales and reports',
+      'Manage order issues'
+    ]
+  },
+  {
+    id: 'receptionist',
+    role: 'Receptionist',
+    summary: 'Manage reservations, customer details and payment status',
+    iconKey: 'receptionist',
+    iconBg: 'bg-[#EFF6FF] text-[#1D4ED8] border-[#BFDBFE]',
+    permissions: [
+      'View dashboard',
+      'View reservations',
+      'Create and update reservations',
+      'View customer details',
+      'View table availability',
+      'View payment status',
+      'View booking history'
+    ],
+    note: 'Remember: Receptionist should not assign tables because your workflow gives this responsibility to the Manager.'
+  },
+  {
+    id: 'kitchen',
+    role: 'Kitchen Staff',
+    summary: 'View incoming orders, update preparation status and manage stock issues',
+    iconKey: 'kitchen',
+    iconBg: 'bg-[#FFF7ED] text-[#C2410C] border-[#FED7AA]',
+    permissions: [
+      'View Kitchen Dashboard',
+      'View incoming orders',
+      'View order details',
+      'Update cooking status',
+      'Update preparation status',
+      'Mark orders as ready',
+      'View stock',
+      'Report stock issues'
+    ]
+  },
+  {
+    id: 'waiter',
+    role: 'Waiter',
+    summary: 'View assigned tables, manage orders, handle billing and customer requests',
+    iconKey: 'waiter',
+    iconBg: 'bg-[#DCFCE7] text-[#15803D] border-[#BBF7D0]',
+    permissions: [
+      'View assigned tables',
+      'View assigned orders',
+      'Take customer orders',
+      'View order status',
+      'Serve completed orders',
+      'Manage customer requests',
+      'Generate bills',
+      'Handle cash payments',
+      'View assigned table history'
+    ]
+  }
+];
+
 // Helper hook / accessor for Admin persistent data in localStorage
 export const useAdminDatabase = () => {
   // Food & Menu
@@ -724,6 +815,9 @@ export const useAdminDatabase = () => {
   const getAdminStaff = () => getStoredItem('lunar_admin_staff', INITIAL_ADMIN_STAFF);
   const saveAdminStaff = (data) => setStoredItem('lunar_admin_staff', data);
 
+  const getRolesPermissions = () => getStoredItem('lunar_admin_roles_permissions', INITIAL_ROLES_PERMISSIONS);
+  const saveRolesPermissions = (data) => setStoredItem('lunar_admin_roles_permissions', data);
+
   return {
     getFoodMaster, saveFoodMaster,
     getCategories, saveCategories,
@@ -741,6 +835,7 @@ export const useAdminDatabase = () => {
     getTaxConfig, saveTaxConfig,
     getDiscountConfig, saveDiscountConfig,
     getReceiptSettings, saveReceiptSettings,
-    getAdminStaff, saveAdminStaff
+    getAdminStaff, saveAdminStaff,
+    getRolesPermissions, saveRolesPermissions
   };
 };

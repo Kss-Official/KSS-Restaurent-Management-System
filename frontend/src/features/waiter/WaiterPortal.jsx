@@ -5,6 +5,7 @@ import { formatCurrency } from '../../utils/helpers';
 import Input from '../../components/common/Input';
 import { 
   Home,
+  ArrowUpDown,
   UtensilsCrossed, 
   ClipboardEdit, 
   CreditCard, 
@@ -919,6 +920,39 @@ export const WaiterPortal = () => {
     }
   };
 
+  // Helpers for Station, Priority and Items count matching reference format
+  const getOrderStation = (order) => {
+    if (!order) return 'Main Kitchen';
+    if (order.station) return order.station;
+    const itemsLower = (order.items || '').toLowerCase();
+    if (itemsLower.includes('pizza')) return 'Pizza Station';
+    if (itemsLower.includes('burger') || itemsLower.includes('grill') || itemsLower.includes('fries') || itemsLower.includes('steak')) return 'Grill Station';
+    if (itemsLower.includes('dessert') || itemsLower.includes('cake') || itemsLower.includes('tiramisu')) return 'Dessert Station';
+    if (itemsLower.includes('drink') || itemsLower.includes('beverage') || itemsLower.includes('wine') || itemsLower.includes('mocktail') || itemsLower.includes('coffee') || itemsLower.includes('tea')) return 'Beverage Station';
+    if (itemsLower.includes('salad') || itemsLower.includes('soup') || itemsLower.includes('starter') || itemsLower.includes('tacos') || itemsLower.includes('nachos')) return 'Starter Station';
+    return 'Main Kitchen';
+  };
+
+  const getOrderPriority = (order) => {
+    if (!order) return 'Normal';
+    if (order.priority) return order.priority;
+    if (order.status === 'Pending') return 'Urgent';
+    if (order.status === 'Preparing') return 'High';
+    if (order.status === 'Ready') return 'Medium';
+    return 'Normal';
+  };
+
+  const getOrderItemsCount = (order) => {
+    if (!order) return 1;
+    if (order.itemDetails && order.itemDetails.length > 0) {
+      return order.itemDetails.reduce((sum, item) => sum + (item.qty || 1), 0);
+    }
+    if (order.items) {
+      return order.items.split(',').filter(Boolean).length || 1;
+    }
+    return 1;
+  };
+
   // Exact Counts for Stat Cards: Served (12), Ready (8), Preparing (6), Pending (4), Total (30)
   const myOrdersCounts = useMemo(() => {
     const served = myOrdersList.filter(o => o.status === 'Served').length;
@@ -948,15 +982,32 @@ export const WaiterPortal = () => {
           const matchesCustomer = order.customerName.toLowerCase().includes(q);
           const matchesItems = order.items.toLowerCase().includes(q);
           const matchesTable = order.tableNo.toLowerCase().includes(q);
-          if (!matchesId && !matchesCustomer && !matchesItems && !matchesTable) {
+          const matchesStation = getOrderStation(order).toLowerCase().includes(q);
+          const matchesPriority = getOrderPriority(order).toLowerCase().includes(q);
+          if (!matchesId && !matchesCustomer && !matchesItems && !matchesTable && !matchesStation && !matchesPriority) {
             return false;
           }
         }
         return true;
       })
       .sort((a, b) => {
-        let valA = a[sortColumn];
-        let valB = b[sortColumn];
+        let valA, valB;
+        if (sortColumn === 'priority') {
+          valA = getOrderPriority(a);
+          valB = getOrderPriority(b);
+        } else if (sortColumn === 'station') {
+          valA = getOrderStation(a);
+          valB = getOrderStation(b);
+        } else if (sortColumn === 'items') {
+          valA = getOrderItemsCount(a);
+          valB = getOrderItemsCount(b);
+        } else if (sortColumn === 'totalAmount') {
+          valA = Number(a.totalAmount) || 0;
+          valB = Number(b.totalAmount) || 0;
+        } else {
+          valA = a[sortColumn];
+          valB = b[sortColumn];
+        }
 
         if (typeof valA === 'string') {
           valA = valA.toLowerCase();
@@ -978,15 +1029,55 @@ export const WaiterPortal = () => {
     return filteredAndSortedMyOrders.slice(start, start + myOrdersPerPage);
   }, [filteredAndSortedMyOrders, myOrdersPage, myOrdersPerPage]);
 
+  // Helper to generate unique Order ID based on order details (Table No. and Order Time)
+  const generateOrderIdFromDetails = (tableNo, orderTime, existingOrders = []) => {
+    const cleanTable = (tableNo || 'T01').replace(/^Table\s*/i, '').trim() || 'T01';
+    
+    let timePart = '';
+    if (orderTime && typeof orderTime === 'string') {
+      const timeMatch = orderTime.match(/(\d{1,2}):(\d{2})/);
+      if (timeMatch) {
+        timePart = `${String(timeMatch[1]).padStart(2, '0')}${timeMatch[2]}`;
+      } else {
+        const digits = orderTime.replace(/\D/g, '');
+        if (digits.length >= 2) {
+          timePart = digits.slice(0, 4).padStart(4, '0');
+        }
+      }
+    }
+
+    if (!timePart) {
+      const now = new Date();
+      timePart = `${String(now.getHours()).padStart(2, '0')}${String(now.getMinutes()).padStart(2, '0')}`;
+    }
+
+    const baseId = `ORD-${cleanTable}-${timePart}`;
+
+    // Ensure uniqueness across existing orders
+    let uniqueId = baseId;
+    let counter = 1;
+    const existingIds = new Set((existingOrders || []).map(o => (o.id || o.orderId || '').toUpperCase()));
+    
+    while (existingIds.has(uniqueId.toUpperCase())) {
+      uniqueId = `${baseId}-${counter}`;
+      counter++;
+    }
+
+    return uniqueId;
+  };
+
   // Add New Order Modal state matching table columns exactly
   const [newOrderModalOpen, setNewOrderModalOpen] = useState(false);
   const [newOrderFormData, setNewOrderFormData] = useState({
+    orderId: 'ORD-T01-0745',
     tableNo: 'T01',
     customerName: '',
     orderType: 'Waiter Added',
     items: '',
     orderTime: '07:45 PM',
     status: 'Preparing',
+    priority: 'Normal',
+    station: 'Main Kitchen',
     totalAmount: ''
   });
 
@@ -997,8 +1088,7 @@ export const WaiterPortal = () => {
       return;
     }
 
-    const nextNum = myOrdersList.length + 101;
-    const orderId = `ORD-${nextNum}`;
+    const orderId = newOrderFormData.orderId || generateOrderIdFromDetails(newOrderFormData.tableNo, newOrderFormData.orderTime, myOrdersList);
 
     const now = new Date();
     const formattedTime = now.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
@@ -1011,6 +1101,8 @@ export const WaiterPortal = () => {
       items: newOrderFormData.items.trim(),
       orderTime: newOrderFormData.orderTime || formattedTime,
       status: newOrderFormData.status,
+      priority: newOrderFormData.priority || 'Normal',
+      station: newOrderFormData.station || 'Main Kitchen',
       totalAmount: Number(newOrderFormData.totalAmount) || 500,
       itemDetails: newOrderFormData.items.split(',').map(item => ({
         name: item.trim(),
@@ -1023,13 +1115,19 @@ export const WaiterPortal = () => {
     setMyOrdersList(prev => [newOrder, ...prev]);
     setMyOrdersPage(1);
     setNewOrderModalOpen(false);
+    
+    const nextTable = 'T01';
+    const nextTime = '07:45 PM';
     setNewOrderFormData({
-      tableNo: 'T01',
+      orderId: generateOrderIdFromDetails(nextTable, nextTime, [newOrder, ...myOrdersList]),
+      tableNo: nextTable,
       customerName: '',
       orderType: 'Waiter Added',
       items: '',
-      orderTime: '07:45 PM',
+      orderTime: nextTime,
       status: 'Preparing',
+      priority: 'Normal',
+      station: 'Main Kitchen',
       totalAmount: ''
     });
 
@@ -2031,7 +2129,15 @@ export const WaiterPortal = () => {
                     onClick={() => {
                       const now = new Date();
                       const formattedTime = now.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
-                      setNewOrderFormData(prev => ({ ...prev, orderTime: formattedTime }));
+                      const currentTable = newOrderFormData.tableNo || 'T01';
+                      const initialId = generateOrderIdFromDetails(currentTable, formattedTime, myOrdersList);
+                      setNewOrderFormData(prev => ({ 
+                        ...prev, 
+                        orderId: initialId,
+                        orderTime: formattedTime,
+                        priority: prev.priority || 'Normal',
+                        station: prev.station || 'Main Kitchen'
+                      }));
                       setNewOrderModalOpen(true);
                     }}
                     className="px-5 py-2.5 bg-[#541525] hover:bg-[#43101D] text-white rounded-full text-xs sm:text-sm font-bold flex items-center gap-1.5 shadow-xs transition-colors cursor-pointer shrink-0"
@@ -2044,85 +2150,107 @@ export const WaiterPortal = () => {
 
               </div>
 
-              {/* 4. Orders Table (Exact Reference Styling) */}
+              {/* 4. Orders Table (Exact Reference Styling Matching Image) */}
               <div className="bg-white rounded-2xl border border-[#EFE5DE] shadow-xs overflow-hidden">
-                <div className="overflow-x-auto">
+                <div className="overflow-x-auto no-scrollbar [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
                   <table className="w-full text-left border-collapse">
                     <thead>
-                      <tr className="bg-[#541525] text-white text-xs font-semibold tracking-wider">
+                      <tr className="bg-[#FAF7F5] border-y border-[#F4EDE8] text-[#541525] text-xs font-bold select-none">
+                        {/* 1. Order ID */}
                         <th 
                           onClick={() => handleSort('id')} 
-                          className="py-3.5 px-4 font-semibold cursor-pointer select-none hover:bg-white/10 transition-colors whitespace-nowrap"
+                          className="py-3.5 px-4 font-bold cursor-pointer hover:bg-[#F2ECE6] transition-colors whitespace-nowrap text-left"
                         >
-                          <div className="flex items-center gap-1">
+                          <div className="flex items-center gap-1.5">
                             <span>Order ID</span>
-                            <span className="text-[10px] opacity-80">{sortColumn === 'id' ? (sortOrder === 'asc' ? '▲' : '▼') : '^'}</span>
+                            <ArrowUpDown className="w-3.5 h-3.5 text-[#8B1E3F] shrink-0" />
                           </div>
                         </th>
-                        <th 
-                          onClick={() => handleSort('tableNo')} 
-                          className="py-3.5 px-4 font-semibold cursor-pointer select-none hover:bg-white/10 transition-colors whitespace-nowrap"
-                        >
-                          <div className="flex items-center gap-1">
-                            <span>Table No.</span>
-                            <span className="text-[10px] opacity-80">{sortColumn === 'tableNo' ? (sortOrder === 'asc' ? '▲' : '▼') : '^'}</span>
-                          </div>
-                        </th>
-                        <th 
-                          onClick={() => handleSort('customerName')} 
-                          className="py-3.5 px-4 font-semibold cursor-pointer select-none hover:bg-white/10 transition-colors whitespace-nowrap"
-                        >
-                          <div className="flex items-center gap-1">
-                            <span>Customer Name</span>
-                            <span className="text-[10px] opacity-80">{sortColumn === 'customerName' ? (sortOrder === 'asc' ? '▲' : '▼') : '^'}</span>
-                          </div>
-                        </th>
-                        <th 
-                          onClick={() => handleSort('orderType')} 
-                          className="py-3.5 px-4 font-semibold cursor-pointer select-none hover:bg-white/10 transition-colors whitespace-nowrap"
-                        >
-                          <div className="flex items-center gap-1">
-                            <span>Order Type</span>
-                            <span className="text-[10px] opacity-80">{sortColumn === 'orderType' ? (sortOrder === 'asc' ? '▲' : '▼') : '^'}</span>
-                          </div>
-                        </th>
-                        <th 
-                          onClick={() => handleSort('items')} 
-                          className="py-3.5 px-4 font-semibold cursor-pointer select-none hover:bg-white/10 transition-colors whitespace-nowrap"
-                        >
-                          <div className="flex items-center gap-1">
-                            <span>Items</span>
-                            <span className="text-[10px] opacity-80">{sortColumn === 'items' ? (sortOrder === 'asc' ? '▲' : '▼') : '^'}</span>
-                          </div>
-                        </th>
+
+                        {/* 2. Order Time */}
                         <th 
                           onClick={() => handleSort('orderTime')} 
-                          className="py-3.5 px-4 font-semibold cursor-pointer select-none hover:bg-white/10 transition-colors whitespace-nowrap"
+                          className="py-3.5 px-4 font-bold cursor-pointer hover:bg-[#F2ECE6] transition-colors whitespace-nowrap text-left"
                         >
-                          <div className="flex items-center gap-1">
+                          <div className="flex items-center gap-1.5">
                             <span>Order Time</span>
-                            <span className="text-[10px] opacity-80">{sortColumn === 'orderTime' ? (sortOrder === 'asc' ? '▲' : '▼') : '^'}</span>
+                            <ArrowUpDown className="w-3.5 h-3.5 text-[#8B1E3F] shrink-0" />
                           </div>
                         </th>
+
+                        {/* 3. Table */}
                         <th 
-                          onClick={() => handleSort('status')} 
-                          className="py-3.5 px-4 font-semibold cursor-pointer select-none hover:bg-white/10 transition-colors whitespace-nowrap"
+                          onClick={() => handleSort('tableNo')} 
+                          className="py-3.5 px-4 font-bold cursor-pointer hover:bg-[#F2ECE6] transition-colors whitespace-nowrap text-left"
                         >
-                          <div className="flex items-center gap-1">
-                            <span>Status</span>
-                            <span className="text-[10px] opacity-80">{sortColumn === 'status' ? (sortOrder === 'asc' ? '▲' : '▼') : '^'}</span>
+                          <div className="flex items-center gap-1.5">
+                            <span>Table</span>
+                            <ArrowUpDown className="w-3.5 h-3.5 text-[#8B1E3F] shrink-0" />
                           </div>
                         </th>
+
+                        {/* 4. Priority */}
+                        <th 
+                          onClick={() => handleSort('priority')} 
+                          className="py-3.5 px-4 font-bold cursor-pointer hover:bg-[#F2ECE6] transition-colors whitespace-nowrap text-left"
+                        >
+                          <div className="flex items-center gap-1.5">
+                            <span>Priority</span>
+                            <ArrowUpDown className="w-3.5 h-3.5 text-[#8B1E3F] shrink-0" />
+                          </div>
+                        </th>
+
+                        {/* 5. Station */}
+                        <th 
+                          onClick={() => handleSort('station')} 
+                          className="py-3.5 px-4 font-bold cursor-pointer hover:bg-[#F2ECE6] transition-colors whitespace-nowrap text-left"
+                        >
+                          <div className="flex items-center gap-1.5">
+                            <span>Station</span>
+                            <ArrowUpDown className="w-3.5 h-3.5 text-[#8B1E3F] shrink-0" />
+                          </div>
+                        </th>
+
+                        {/* 6. Customer / Dishes */}
+                        <th 
+                          onClick={() => handleSort('customerName')} 
+                          className="py-3.5 px-4 font-bold cursor-pointer hover:bg-[#F2ECE6] transition-colors whitespace-nowrap text-left min-w-[180px]"
+                        >
+                          <div className="flex items-center gap-1.5">
+                            <span>Customer / Dishes</span>
+                            <ArrowUpDown className="w-3.5 h-3.5 text-[#8B1E3F] shrink-0" />
+                          </div>
+                        </th>
+
+                        {/* 7. Items */}
+                        <th 
+                          onClick={() => handleSort('items')} 
+                          className="py-3.5 px-4 font-bold cursor-pointer hover:bg-[#F2ECE6] transition-colors whitespace-nowrap text-left"
+                        >
+                          <div className="flex items-center gap-1.5">
+                            <span>Items</span>
+                            <ArrowUpDown className="w-3.5 h-3.5 text-[#8B1E3F] shrink-0" />
+                          </div>
+                        </th>
+
+                        {/* 8. Total Amount (Kept as explicitly requested) */}
                         <th 
                           onClick={() => handleSort('totalAmount')} 
-                          className="py-3.5 px-4 font-semibold cursor-pointer select-none hover:bg-white/10 transition-colors whitespace-nowrap"
+                          className="py-3.5 px-4 font-bold cursor-pointer hover:bg-[#F2ECE6] transition-colors whitespace-nowrap text-left"
                         >
-                          <div className="flex items-center gap-1">
+                          <div className="flex items-center gap-1.5">
                             <span>Total Amount</span>
-                            <span className="text-[10px] opacity-80">{sortColumn === 'totalAmount' ? (sortOrder === 'asc' ? '▲' : '▼') : '^'}</span>
+                            <ArrowUpDown className="w-3.5 h-3.5 text-[#8B1E3F] shrink-0" />
                           </div>
                         </th>
-                        <th className="py-3.5 px-4 font-semibold text-center whitespace-nowrap">
+
+                        {/* 9. Status (No sort arrow in reference image) */}
+                        <th className="py-3.5 px-4 font-bold whitespace-nowrap text-left">
+                          Status
+                        </th>
+
+                        {/* 10. Action (No sort arrow in reference image) */}
+                        <th className="py-3.5 px-4 font-bold text-center whitespace-nowrap">
                           Action
                         </th>
                       </tr>
@@ -2130,91 +2258,108 @@ export const WaiterPortal = () => {
                     <tbody className="divide-y divide-[#F4EDE8] text-xs text-[#2D2528]">
                       {filteredAndSortedMyOrders.length === 0 ? (
                         <tr>
-                          <td colSpan="9" className="py-12 text-center text-[#7A6E71]">
+                          <td colSpan="10" className="py-12 text-center text-[#7A6E71]">
                             <p className="text-sm font-semibold">No orders found matching your filters.</p>
                             <p className="text-xs mt-1">Try resetting the status tab or searching for another keyword.</p>
                           </td>
                         </tr>
                       ) : (
                         paginatedMyOrders.map((ord) => {
+                          const priority = getOrderPriority(ord);
+                          const station = getOrderStation(ord);
+                          const itemsCount = getOrderItemsCount(ord);
                           return (
                             <tr 
                               key={ord.id}
                               className="hover:bg-[#FAF7F5] transition-colors"
                             >
-                              {/* Order ID */}
+                              {/* 1. Order ID */}
                               <td className="py-3.5 px-4 font-bold text-[#2D2528] whitespace-nowrap">
                                 {ord.id}
                               </td>
 
-                              {/* Table No. */}
-                              <td className="py-3.5 px-4 font-semibold text-[#2D2528] whitespace-nowrap">
-                                {ord.tableNo}
-                              </td>
-
-                              {/* Customer Name */}
-                              <td className="py-3.5 px-4 font-medium text-[#2D2528] whitespace-nowrap">
-                                {ord.customerName}
-                              </td>
-
-                              {/* Order Type */}
-                              <td className="py-3.5 px-4 whitespace-nowrap">
-                                <div className="inline-flex items-center gap-2 text-[#2D2528] font-medium">
-                                  {ord.orderType === 'Customer Online' ? (
-                                    <>
-                                      <Laptop className="w-4 h-4 text-[#541525]" />
-                                      <span>Customer Online</span>
-                                    </>
-                                  ) : (
-                                    <>
-                                      <UserIcon className="w-4 h-4 text-[#541525]" />
-                                      <span>Waiter Added</span>
-                                    </>
-                                  )}
-                                </div>
-                              </td>
-
-                              {/* Items */}
-                              <td className="py-3.5 px-4 font-medium text-[#2D2528] max-w-xs truncate" title={ord.items}>
-                                {ord.items}
-                              </td>
-
-                              {/* Order Time */}
-                              <td className="py-3.5 px-4 text-[#2D2528] whitespace-nowrap">
+                              {/* 2. Order Time */}
+                              <td className="py-3.5 px-4 text-[#2D2528] whitespace-nowrap text-xs font-medium">
                                 {ord.orderTime}
                               </td>
 
-                              {/* Status */}
+                              {/* 3. Table */}
+                              <td className="py-3.5 px-4 font-bold text-[#2D2528] whitespace-nowrap">
+                                Table {ord.tableNo.replace(/^Table\s*/i, '')}
+                              </td>
+
+                              {/* 4. Priority */}
+                              <td className="py-3.5 px-4 whitespace-nowrap">
+                                {priority === 'Urgent' ? (
+                                  <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold bg-[#FEE2E2] text-[#B91C1C] border border-[#FECACA]">
+                                    Urgent
+                                  </span>
+                                ) : priority === 'High' ? (
+                                  <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold bg-[#FFEDD5] text-[#C2410C] border border-[#FED7AA]">
+                                    High
+                                  </span>
+                                ) : priority === 'Medium' ? (
+                                  <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold bg-[#FEF3C7] text-[#B45309] border border-[#FDE68A]">
+                                    Medium
+                                  </span>
+                                ) : (
+                                  <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold bg-[#F3F4F6] text-[#4B5563] border border-[#E5E7EB]">
+                                    Normal
+                                  </span>
+                                )}
+                              </td>
+
+                              {/* 5. Station */}
+                              <td className="py-3.5 px-4 whitespace-nowrap">
+                                <span className="inline-flex items-center px-2.5 py-0.5 rounded-lg text-xs font-medium bg-[#FAF5F0] text-[#541525] border border-[#EFE5DE]">
+                                  {station}
+                                </span>
+                              </td>
+
+                              {/* 6. Customer / Dishes */}
+                              <td className="py-3.5 px-4 min-w-[180px]">
+                                <div className="font-bold text-[#2D2528] leading-tight">{ord.customerName}</div>
+                                <div className="text-[11px] text-[#7A6E71] truncate max-w-[220px] mt-0.5 font-normal" title={ord.items}>
+                                  {ord.items}
+                                </div>
+                              </td>
+
+                              {/* 7. Items */}
+                              <td className="py-3.5 px-4 font-semibold text-[#2D2528] whitespace-nowrap">
+                                {itemsCount} {itemsCount === 1 ? 'Item' : 'Items'}
+                              </td>
+
+                              {/* 8. Total Amount (Kept as explicitly requested) */}
+                              <td className="py-3.5 px-4 font-bold text-[#541525] whitespace-nowrap">
+                                ₹{Number(ord.totalAmount || 0).toLocaleString('en-IN')}
+                              </td>
+
+                              {/* 9. Status */}
                               <td className="py-3.5 px-4 whitespace-nowrap">
                                 {ord.status === 'Preparing' ? (
                                   <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-[#FFEDD5] text-[#C2410C]">
-                                    <span className="w-2 h-2 rounded-full bg-[#EA580C]"></span>
+                                    <span className="w-1.5 h-1.5 rounded-full bg-[#EA580C]"></span>
                                     Preparing
                                   </span>
                                 ) : ord.status === 'Ready' ? (
                                   <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-[#EDE9FE] text-[#6D28D9]">
-                                    <span className="w-2 h-2 rounded-full bg-[#7C3AED]"></span>
+                                    <span className="w-1.5 h-1.5 rounded-full bg-[#7C3AED]"></span>
                                     Ready
                                   </span>
                                 ) : ord.status === 'Served' ? (
                                   <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-[#DCFCE7] text-[#15803D]">
-                                    <span className="w-2 h-2 rounded-full bg-[#16A34A]"></span>
+                                    <span className="w-1.5 h-1.5 rounded-full bg-[#16A34A]"></span>
                                     Served
                                   </span>
                                 ) : (
                                   <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-[#FEE2E2] text-[#B91C1C]">
-                                    <span className="w-2 h-2 rounded-full bg-[#DC2626]"></span>
+                                    <span className="w-1.5 h-1.5 rounded-full bg-[#DC2626]"></span>
                                     Pending
                                   </span>
                                 )}
                               </td>
 
-                              {/* Total Amount */}
-                              <td className="py-3.5 px-4 font-bold text-[#2D2528] whitespace-nowrap">
-                                ₹{ord.totalAmount}
-                              </td>
-
-                              {/* Action */}
+                              {/* 10. Action */}
                               <td className="py-3.5 px-4 text-center whitespace-nowrap">
                                 <button
                                   type="button"
@@ -3877,17 +4022,28 @@ export const WaiterPortal = () => {
       {/* VIEW MY ORDER DETAILS MODAL */}
       {selectedViewOrder && (
         <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4">
-          <div className="bg-white rounded-2xl max-w-lg w-full p-6 border border-[#EFE5DE] shadow-2xl space-y-5 max-h-[90vh] overflow-y-auto">
+          <div className="bg-white rounded-2xl max-w-lg w-full p-6 border border-[#EFE5DE] shadow-2xl space-y-5 max-h-[90vh] overflow-y-auto no-scrollbar [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
             
             {/* Modal Header */}
             <div className="flex justify-between items-start border-b border-[#F4EDE8] pb-4">
               <div>
-                <div className="flex items-center gap-2">
+                <div className="flex flex-wrap items-center gap-2">
                   <span className="font-mono text-sm font-bold text-[#541525] bg-[#FAF5F0] px-2.5 py-0.5 rounded-lg border border-[#EFE5DE]">
                     {selectedViewOrder.id}
                   </span>
                   <span className="text-xs font-bold text-[#541525] bg-rose-50 px-2 py-0.5 rounded border border-rose-200">
                     Table {selectedViewOrder.tableNo}
+                  </span>
+                  <span className={`text-xs font-semibold px-2.5 py-0.5 rounded-full border ${
+                    getOrderPriority(selectedViewOrder) === 'Urgent' ? 'bg-[#FEE2E2] text-[#B91C1C] border-[#FECACA]' :
+                    getOrderPriority(selectedViewOrder) === 'High' ? 'bg-[#FFEDD5] text-[#C2410C] border-[#FED7AA]' :
+                    getOrderPriority(selectedViewOrder) === 'Medium' ? 'bg-[#FEF3C7] text-[#B45309] border-[#FDE68A]' :
+                    'bg-[#F3F4F6] text-[#4B5563] border-[#E5E7EB]'
+                  }`}>
+                    {getOrderPriority(selectedViewOrder)} Priority
+                  </span>
+                  <span className="text-xs font-medium px-2.5 py-0.5 rounded-lg bg-[#FAF5F0] text-[#541525] border border-[#EFE5DE]">
+                    {getOrderStation(selectedViewOrder)}
                   </span>
                 </div>
                 <h3 className="font-serif text-2xl font-bold text-[#2D2528] mt-1.5">
@@ -4144,8 +4300,8 @@ export const WaiterPortal = () => {
       {/* ADD NEW ORDER MODAL (Matching My Orders Table Columns Exactly) */}
       {newOrderModalOpen && (
         <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4">
-          <div className="bg-white rounded-2xl max-w-lg w-full p-6 border border-[#EFE5DE] shadow-2xl space-y-5 max-h-[90vh] overflow-y-auto animate-fade-in">
-            <div className="flex justify-between items-center border-b border-[#F4EDE8] pb-4">
+          <div className="bg-white rounded-2xl max-w-lg w-full p-5 sm:p-6 border border-[#EFE5DE] shadow-2xl space-y-3.5 max-h-[92vh] overflow-y-auto no-scrollbar [scrollbar-width:none] [&::-webkit-scrollbar]:hidden animate-fade-in">
+            <div className="flex justify-between items-center border-b border-[#F4EDE8] pb-3">
               <div>
                 <span className="text-xs font-bold uppercase tracking-wider text-[#7A6E71]">Floor POS Ticket</span>
                 <h3 className="font-serif text-2xl font-bold text-[#541525]">Add New Order</h3>
@@ -4159,60 +4315,97 @@ export const WaiterPortal = () => {
               </button>
             </div>
 
-            <form onSubmit={handleCreateNewOrder} className="space-y-4">
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <form onSubmit={handleCreateNewOrder} className="space-y-3">
+              {/* Row 1: Order ID & Table No. */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 sm:gap-4">
+                <div>
+                  <div className="flex items-center justify-between mb-1">
+                    <label className="text-xs font-bold uppercase text-[#7A6E71]">Order ID</label>
+                    <span className="text-[10px] font-semibold text-[#8B1E3F] bg-[#FDF2F4] px-2 py-0.5 rounded-full border border-[#F2D8DE]">
+                      Auto-generated
+                    </span>
+                  </div>
+                  <input
+                    type="text"
+                    readOnly
+                    placeholder="e.g. ORD-T01-0745"
+                    value={newOrderFormData.orderId || ''}
+                    className="w-full py-2 px-3 rounded-xl border border-[#EFE5DE] text-xs font-mono font-bold text-[#541525] bg-[#FAF7F5] cursor-default focus:outline-none select-all"
+                  />
+                </div>
+
                 <div>
                   <label className="text-xs font-bold uppercase text-[#7A6E71] block mb-1">Table No.</label>
                   <select
                     value={newOrderFormData.tableNo}
-                    onChange={(e) => setNewOrderFormData({ ...newOrderFormData, tableNo: e.target.value })}
-                    className="w-full p-2.5 rounded-xl border border-[#EFE5DE] text-xs font-bold text-[#2D2528] focus:ring-2 focus:ring-[#541525]"
+                    onChange={(e) => {
+                      const newTable = e.target.value;
+                      const newOrderId = generateOrderIdFromDetails(newTable, newOrderFormData.orderTime, myOrdersList);
+                      setNewOrderFormData(prev => ({
+                        ...prev,
+                        tableNo: newTable,
+                        orderId: newOrderId
+                      }));
+                    }}
+                    className="w-full py-2 px-3 rounded-xl border border-[#EFE5DE] text-xs font-bold text-[#2D2528] focus:ring-2 focus:ring-[#541525]"
                   >
                     {['T01', 'T02', 'T03', 'T04', 'T05', 'T06', 'T07', 'T08', 'T09'].map(tbl => (
                       <option key={tbl} value={tbl}>Table {tbl}</option>
                     ))}
                   </select>
                 </div>
+              </div>
 
+              {/* Row 2: Order Type & Customer Name */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 sm:gap-4">
                 <div>
                   <label className="text-xs font-bold uppercase text-[#7A6E71] block mb-1">Order Type</label>
                   <select
                     value={newOrderFormData.orderType}
                     onChange={(e) => setNewOrderFormData({ ...newOrderFormData, orderType: e.target.value })}
-                    className="w-full p-2.5 rounded-xl border border-[#EFE5DE] text-xs font-semibold focus:ring-2 focus:ring-[#541525]"
+                    className="w-full py-2 px-3 rounded-xl border border-[#EFE5DE] text-xs font-semibold focus:ring-2 focus:ring-[#541525]"
                   >
                     <option value="Waiter Added">Waiter Added</option>
                     <option value="Customer Online">Customer Online</option>
                   </select>
                 </div>
+
+                <div>
+                  <label className="text-xs font-bold uppercase text-[#7A6E71] block mb-1">Customer Name</label>
+                  <input
+                    type="text"
+                    required
+                    placeholder="e.g. Sophia Montgomery"
+                    value={newOrderFormData.customerName}
+                    onChange={(e) => setNewOrderFormData({ ...newOrderFormData, customerName: e.target.value })}
+                    className="w-full py-2 px-3 rounded-xl border border-[#EFE5DE] text-xs focus:ring-2 focus:ring-[#541525]"
+                  />
+                </div>
               </div>
 
+              {/* Row 3: Ordered Items */}
               <div>
-                <label className="text-xs font-bold uppercase text-[#7A6E71] block mb-1">Customer Name</label>
-                <input
-                  type="text"
-                  required
-                  placeholder="e.g. Sophia Montgomery"
-                  value={newOrderFormData.customerName}
-                  onChange={(e) => setNewOrderFormData({ ...newOrderFormData, customerName: e.target.value })}
-                  className="w-full p-2.5 rounded-xl border border-[#EFE5DE] text-xs focus:ring-2 focus:ring-[#541525]"
-                />
-              </div>
-
-              <div>
-                <label className="text-xs font-bold uppercase text-[#7A6E71] block mb-1">Ordered Items (Comma-separated)</label>
+                <div className="flex items-center justify-between mb-1">
+                  <label className="text-xs font-bold uppercase text-[#7A6E71]">Ordered Items (Comma-separated)</label>
+                  {newOrderFormData.items.trim() && (
+                    <span className="text-[10px] font-semibold text-[#8B1E3F] bg-[#FAF5F0] px-2 py-0.5 rounded-full border border-[#EFE5DE]">
+                      {newOrderFormData.items.split(',').filter(s => s.trim().length > 0).length} {newOrderFormData.items.split(',').filter(s => s.trim().length > 0).length === 1 ? 'Item' : 'Items'}
+                    </span>
+                  )}
+                </div>
                 <input
                   type="text"
                   required
                   placeholder="e.g. Pizza, Burger, Cold Drink"
                   value={newOrderFormData.items}
                   onChange={(e) => setNewOrderFormData({ ...newOrderFormData, items: e.target.value })}
-                  className="w-full p-2.5 rounded-xl border border-[#EFE5DE] text-xs focus:ring-2 focus:ring-[#541525]"
+                  className="w-full py-2 px-3 rounded-xl border border-[#EFE5DE] text-xs focus:ring-2 focus:ring-[#541525]"
                 />
-                <span className="text-[11px] text-[#7A6E71] mt-1 block">Enter items as they will be displayed in the orders table.</span>
+                <span className="text-[11px] text-[#7A6E71] mt-0.5 block">Enter items as they will be displayed in the orders table.</span>
               </div>
 
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              {/* Row 4: Order Time & Order Status */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 sm:gap-4">
                 <div>
                   <label className="text-xs font-bold uppercase text-[#7A6E71] block mb-1">Order Time</label>
                   <input
@@ -4220,8 +4413,16 @@ export const WaiterPortal = () => {
                     required
                     placeholder="e.g. 07:45 PM"
                     value={newOrderFormData.orderTime}
-                    onChange={(e) => setNewOrderFormData({ ...newOrderFormData, orderTime: e.target.value })}
-                    className="w-full p-2.5 rounded-xl border border-[#EFE5DE] text-xs font-semibold focus:ring-2 focus:ring-[#541525]"
+                    onChange={(e) => {
+                      const newTime = e.target.value;
+                      const newOrderId = generateOrderIdFromDetails(newOrderFormData.tableNo, newTime, myOrdersList);
+                      setNewOrderFormData(prev => ({
+                        ...prev,
+                        orderTime: newTime,
+                        orderId: newOrderId
+                      }));
+                    }}
+                    className="w-full py-2 px-3 rounded-xl border border-[#EFE5DE] text-xs font-semibold focus:ring-2 focus:ring-[#541525]"
                   />
                 </div>
 
@@ -4230,7 +4431,7 @@ export const WaiterPortal = () => {
                   <select
                     value={newOrderFormData.status}
                     onChange={(e) => setNewOrderFormData({ ...newOrderFormData, status: e.target.value })}
-                    className="w-full p-2.5 rounded-xl border border-[#EFE5DE] text-xs font-semibold focus:ring-2 focus:ring-[#541525]"
+                    className="w-full py-2 px-3 rounded-xl border border-[#EFE5DE] text-xs font-semibold focus:ring-2 focus:ring-[#541525]"
                   >
                     <option value="Preparing">Preparing</option>
                     <option value="Ready">Ready</option>
@@ -4240,6 +4441,40 @@ export const WaiterPortal = () => {
                 </div>
               </div>
 
+              {/* Row 5: Priority & Kitchen Station */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 sm:gap-4">
+                <div>
+                  <label className="text-xs font-bold uppercase text-[#7A6E71] block mb-1">Priority</label>
+                  <select
+                    value={newOrderFormData.priority || 'Normal'}
+                    onChange={(e) => setNewOrderFormData({ ...newOrderFormData, priority: e.target.value })}
+                    className="w-full py-2 px-3 rounded-xl border border-[#EFE5DE] text-xs font-semibold focus:ring-2 focus:ring-[#541525]"
+                  >
+                    <option value="Normal">Normal</option>
+                    <option value="Medium">Medium</option>
+                    <option value="High">High</option>
+                    <option value="Urgent">Urgent</option>
+                  </select>
+                </div>
+
+                <div>
+                  <label className="text-xs font-bold uppercase text-[#7A6E71] block mb-1">Station</label>
+                  <select
+                    value={newOrderFormData.station || 'Main Kitchen'}
+                    onChange={(e) => setNewOrderFormData({ ...newOrderFormData, station: e.target.value })}
+                    className="w-full py-2 px-3 rounded-xl border border-[#EFE5DE] text-xs font-semibold focus:ring-2 focus:ring-[#541525]"
+                  >
+                    <option value="Main Kitchen">Main Kitchen</option>
+                    <option value="Grill Station">Grill Station</option>
+                    <option value="Pizza Station">Pizza Station</option>
+                    <option value="Dessert Station">Dessert Station</option>
+                    <option value="Beverage Station">Beverage Station</option>
+                    <option value="Starter Station">Starter Station</option>
+                  </select>
+                </div>
+              </div>
+
+              {/* Row 6: Total Amount */}
               <div>
                 <label className="text-xs font-bold uppercase text-[#7A6E71] block mb-1">Total Amount (₹)</label>
                 <input
@@ -4248,21 +4483,21 @@ export const WaiterPortal = () => {
                   placeholder="e.g. 850"
                   value={newOrderFormData.totalAmount}
                   onChange={(e) => setNewOrderFormData({ ...newOrderFormData, totalAmount: e.target.value })}
-                  className="w-full p-2.5 rounded-xl border border-[#EFE5DE] text-xs font-bold text-[#2D2528] focus:ring-2 focus:ring-[#541525]"
+                  className="w-full py-2 px-3 rounded-xl border border-[#EFE5DE] text-xs font-bold text-[#2D2528] focus:ring-2 focus:ring-[#541525]"
                 />
               </div>
 
-              <div className="flex items-center justify-end gap-3 pt-3 border-t border-[#F4EDE8]">
+              <div className="flex items-center justify-end gap-3 pt-2.5 border-t border-[#F4EDE8]">
                 <button
                   type="button"
                   onClick={() => setNewOrderModalOpen(false)}
-                  className="px-4 py-2.5 rounded-xl border border-[#EFE5DE] text-xs font-semibold text-[#7A6E71] hover:bg-[#FAF6F2] cursor-pointer"
+                  className="px-4 py-2 rounded-xl border border-[#EFE5DE] text-xs font-semibold text-[#7A6E71] hover:bg-[#FAF6F2] cursor-pointer"
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
-                  className="px-6 py-2.5 bg-[#541525] hover:bg-[#3D0F1B] text-white rounded-xl text-xs font-bold shadow-md flex items-center gap-1.5 cursor-pointer transition-colors"
+                  className="px-6 py-2 bg-[#541525] hover:bg-[#3D0F1B] text-white rounded-xl text-xs font-bold shadow-md flex items-center gap-1.5 cursor-pointer transition-colors"
                 >
                   <Plus className="w-4 h-4" />
                   <span>Create & Add Order</span>
